@@ -3671,10 +3671,9 @@ if (hosted) (async () => {
     #appMain .slip b { font-size: 18px; }
     #appMain .slip .words { font-size: 12.5px; }
   }
-  /* Chân trang: dưới 1024px gom thành một khối giữa, chừa chỗ cho nút gia khúc */
-  @media (min-width: 1024px) { body footer.hero-scope > div { padding-right: 14rem; } }
-  @media (max-width: 1023px) {
-    body footer.hero-scope > div { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 14px 16px 3.5rem; text-align: center; }
+  /* Chân trang: dưới 1280px gom thành một khối giữa; nút gia khúc tự nhấc lên khi chân trang hiện ra */
+  @media (max-width: 1279px) {
+    body footer.hero-scope > div { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 14px 16px 16px; text-align: center; }
     body footer.hero-scope > div > div { display: contents; }
     body footer.hero-scope > div > div > * { margin: 0; text-align: center; text-wrap: balance; }
     body footer.hero-scope > div > div:nth-child(1) > div:nth-child(1) { order: 0; }
@@ -3726,5 +3725,24 @@ if (hosted) (async () => {
     .kdg-pf-cover { height: 90px; }
   }
 </style>
+<script id="kdg-music-lift">
+  // Nút gia khúc nổi ở góc: khi chân trang hiện ra thì nhấc nút lên phía trên, không che chữ chân trang.
+  (function () {
+    const widget = document.getElementById('musicPlayerWidget');
+    const footer = document.querySelector('body > footer');
+    if (!widget || !footer) return;
+    let queued = false;
+    const place = () => {
+      queued = false;
+      const shown = Math.max(0, window.innerHeight - footer.getBoundingClientRect().top);
+      widget.style.bottom = (16 + shown) + 'px';
+    };
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
+    window.addEventListener('scroll', ask, { passive: true });
+    window.addEventListener('resize', ask);
+    new ResizeObserver(ask).observe(document.body);
+    place();
+  })();
+</script>
 </body>
 </html>
