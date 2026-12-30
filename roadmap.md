@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Sửa nguồn video cho Vercel; đã thử phát trên máy tính và điện thoại, xác nhận bản Vercel cũ tải video lỗi 404
+- [ ] Xác nhận video trên Vercel sau khi người dùng triển khai lại mã mới
 - [x] Đưa trang gốc lên web, giữ nguyên giao diện
 - [x] Lưu dữ liệu chung cho mọi khách truy cập (thành viên, văn thư, tài khoản)
 

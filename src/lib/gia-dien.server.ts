@@ -4,6 +4,9 @@ import page from "../site/gia-dien.html?raw";
 import css from "../site/tailwind.css?raw";
 import { HOME, SITE_NAME, SITE_PAGES, type SitePage } from "./gia-dien-pages";
 
+// Asset paths are served by Lovable, not by an external deployment's origin.
+const MEDIA_ORIGIN = "https://viet-ancestry-storyhouse.lovable.app";
+
 const esc = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const inScript = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");
@@ -45,7 +48,9 @@ export function renderSitePage(p: SitePage, origin: string): string {
   // Only the home address opens with the video; a link to an inner page goes straight there.
   const body =
     p === HOME
-      ? page.replace("KHAI_MON_NGANG", wideVideo.url).replace("KHAI_MON_DOC", tallVideo.url)
+      ? page
+          .replace("KHAI_MON_NGANG", new URL(wideVideo.url, MEDIA_ORIGIN).href)
+          .replace("KHAI_MON_DOC", new URL(tallVideo.url, MEDIA_ORIGIN).href)
       : page.replace(/<!--kdg:open-->[\s\S]*<!--\/kdg:open-->/, "");
   return body
     .replace("<!--kdg:head-->", () => head(p, origin))

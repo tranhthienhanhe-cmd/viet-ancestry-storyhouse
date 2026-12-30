@@ -23,4 +23,17 @@ describe("trang Gia Điển", () => {
   it("tệp kiểu dáng khớp với các lớp đang dùng (chạy `bun run build:site-css` nếu lỗi)", async () => {
     expect(readFileSync("src/site/tailwind.css", "utf8")).toBe(await siteCss());
   });
+
+  it("video mở đầu lấy từ nơi lưu media, không từ máy chủ Vercel", () => {
+    const home = SITE_PAGES.find((p) => p.path === "/");
+    if (!home) throw new Error("Thiếu trang chủ");
+    const html = renderSitePage(home, "https://khoidoanhgia.vercel.app");
+    const sources = [...html.matchAll(/data-(?:ngang|doc)="([^"]+)"/g)];
+    expect(sources).toHaveLength(2);
+    for (const source of sources) {
+      const url = new URL(source[1] ?? "");
+      expect(url.origin).toBe("https://viet-ancestry-storyhouse.lovable.app");
+      expect(url.pathname).toMatch(/^\/__l5e\/assets-v1\/[^/]+\/khai-mon-(ngang|doc)\.mp4$/);
+    }
+  });
 });

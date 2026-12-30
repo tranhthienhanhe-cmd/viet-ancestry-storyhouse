@@ -48,6 +48,7 @@ Common findings:
 
 ## Architecture
 
+- Opening-video asset URLs use the published Lovable media origin, never the external site's origin; Vercel does not serve Lovable's asset infrastructure.
 - The site is the user's original single-file page, kept in `src/site/gia-dien.html` (vanilla JS). `src/lib/gia-dien.server.ts` serves it at one address per view, adding the head and opening text from `src/lib/gia-dien-pages.ts`. Why: a faithful port, with pages search engines can tell apart.
 - The page's Tailwind classes are compiled ahead into `src/site/tailwind.css`; run `bun run build:site-css` after adding or removing a class (a test fails when it is stale). Why: compiling in the visitor's browser froze phones.
 - Fonts in `public/fonts` are subsets; Han characters outside the subset load later from Google Fonts. Images are files in `public/img`, never base64 in the page. Why: first load size.
