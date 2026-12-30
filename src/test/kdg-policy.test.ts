@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toPortal } from "@/lib/kdg-model";
-import { applyPetitionEffects, auditChanges, maySignIn, visiblePortal } from "@/lib/kdg-policy";
+import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, visiblePortal } from "@/lib/kdg-policy";
 
 const portal = () => toPortal({
   members: [{ code: "QD-0001", account: "Gia chủ", role: "master", status: "Đang hoạt động" }, { code: "QD-0002", account: "Nhân gia", role: "member", status: "Đang hoạt động" }],
@@ -9,6 +9,13 @@ const portal = () => toPortal({
 });
 
 describe("Gia môn permissions and effective dates", () => {
+  it("resolves chutukhanh to the existing Gia chủ and preserves code login", () => {
+    const members = portal().members;
+    expect(findLoginMember(members, "chutukhanh")?.code).toBe("QD-0001");
+    expect(findLoginMember(members, " CHUTUKHANH ")?.code).toBe("QD-0001");
+    expect(findLoginMember(members, "QD-0001")?.code).toBe("QD-0001");
+    expect(findLoginMember(members.filter((m) => m.code !== "QD-0001"), "chutukhanh")).toBeUndefined();
+  });
   it("waits until the approved leave starts", () => {
     expect(applyPetitionEffects(portal(), "01.01.2027").members[1]?.status).toBe("Đang hoạt động");
     const due = applyPetitionEffects(portal(), "02.01.2027");

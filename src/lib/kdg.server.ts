@@ -18,7 +18,7 @@ import {
   type Portal,
   type Rec,
 } from "./kdg-model";
-import { applyPetitionEffects, auditChanges, maySignIn, visiblePortal } from "./kdg-policy";
+import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, visiblePortal } from "./kdg-policy";
 
 const SESSION_DAYS = 30;
 // Initial passwords from the original page, kept only as hashes. A member
@@ -208,12 +208,7 @@ export async function kdgAction(body: Rec): Promise<Rec> {
       const id = str(body["id"], 120).trim().toLowerCase();
       const password = str(body["pw"], 200);
       const { portal, pv } = await loadPortal();
-      const member =
-        id.length >= 2
-          ? portal.members.find(
-              (m) => m.code.toLowerCase() === id || m.account.toLowerCase().includes(id),
-            )
-          : undefined;
+      const member = findLoginMember(portal.members, id);
       if (!member) return { ok: false, error: "Không tìm thấy mã nhân gia hoặc tên account này." };
       if (member.locked)
         return { ok: false, error: "Tài khoản đang bị khóa. Vui lòng liên hệ Gia chủ." };

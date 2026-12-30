@@ -1,5 +1,14 @@
 import { canManage, type Member, type Portal } from "./kdg-model";
 
+/** The owner's login alias resolves to the existing identity, never a new role. */
+export function findLoginMember(members: Member[], input: string): Member | undefined {
+  const id = input.trim().toLowerCase();
+  if (id === "chutukhanh") return members.find((m) => m.code === "QD-0001");
+  return id.length >= 2
+    ? members.find((m) => m.code.toLowerCase() === id || m.account.toLowerCase().includes(id))
+    : undefined;
+}
+
 export function maySignIn(member: Member): boolean {
   return !member.locked && !["Chờ phê duyệt", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"].includes(member.status);
 }

@@ -2659,12 +2659,12 @@ if (hosted) (async () => {
       ${mode === 'login' ? `
         <form onsubmit="kdgPortal.handleLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs text-maroon font-bold mb-1">Mã nhân gia (VD: QD-0001) hoặc Tên account</label>
-            <input id="kdgLoginId" required placeholder="QD-0001" class="input-paper w-full px-3 py-2 text-sm" />
+            <label for="kdgLoginId" class="block text-xs text-maroon font-bold mb-1">Tên đăng nhập hoặc mã nhân gia</label>
+            <input id="kdgLoginId" required placeholder="Tên đăng nhập hoặc QD-0001" autocomplete="username" class="input-paper w-full px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs text-maroon font-bold mb-1">Mật khẩu</label>
-            <input id="kdgLoginPw" type="password" required placeholder="Nhập mật khẩu..." class="input-paper w-full px-3 py-2 text-sm" />
+            <label for="kdgLoginPw" class="block text-xs text-maroon font-bold mb-1">Mật khẩu</label>
+            <input id="kdgLoginPw" type="password" required placeholder="Nhập mật khẩu..." autocomplete="current-password" class="input-paper w-full px-3 py-2 text-sm" />
           </div>
           <button type="submit" class="btn-crimson w-full py-2.5 text-sm font-bold">Vào phủ đệ</button>
           
