@@ -44,6 +44,8 @@ Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguy�
 - [x] Đổi font chữ thường sang font mềm hơn; giữ font chữ Hán, Times New Roman chỉ ở tiêu đề chính
 - [x] Cân lại màu toàn web cho nhất quán, hài hòa, dịu mắt
 - [x] Hiệu ứng động toàn web: thẻ hiện dần, đóng triện, cuộn thư, đốm sáng, sợi chỉ vàng
-- [ ] Tối ưu tốc độ tải, giảm khựng/lag và SEO toàn web (mỗi trang một địa chỉ riêng)
-- [ ] Đăng ký/đăng nhập không cần xác minh email hay Google, chỉ phụ thuộc quản trị viên duyệt
-- [ ] Sửa hiệu ứng cuộn thư ở tiêu đề: giấy phải mở ra cùng hai trục
+- [x] Tối ưu tốc độ tải, giảm khựng/lag và SEO toàn web (mỗi trang một địa chỉ riêng)
+- [x] Đăng ký/đăng nhập không cần xác minh email hay Google, chỉ phụ thuộc quản trị viên duyệt
+- [x] Sửa hiệu ứng cuộn thư ở tiêu đề: giấy phải mở ra cùng hai trục
+- [ ] Sơ đồ trang cho Google và khai báo địa chỉ chính thức: chờ web được công bố và có địa chỉ
+- [x] Trang mở đầu bằng video của người dùng, vừa vào web là thấy, vừa khít điện thoại, máy tính bảng, laptop

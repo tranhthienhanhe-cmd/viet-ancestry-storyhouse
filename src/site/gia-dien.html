@@ -171,38 +171,6 @@
     ::-webkit-scrollbar-thumb:hover { background: #931522; }
   
     /* === INTEGRATED UI ELEMENTS (FROM REFERENCE, FLAT 0PX, NO SHADOWS) === */
-    /* Opening double-door manor gate */
-    #fxIntro { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; cursor: pointer; perspective: 1500px; background: #1B0908; }
-    #fxIntro .silk { position: absolute; top: 0; bottom: 0; width: 50.2%; border: 0; transition: transform 1.15s cubic-bezier(.6,0,.3,1), filter 1.15s;
-      background:
-        radial-gradient(circle, #EBCD8F 0 6px, #3B0B0D 7px 9px, transparent 10px) 50% 0 / 20% 11vh round,
-        repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), rgba(27, 9, 8,.38) calc(20% - 2px) 20%),
-        linear-gradient(#931522, #761019 55%, #3B0B0D); }
-    #fxIntro .silk.l { left: 0; transform-origin: left; border-right: 3px solid #1B0908; }
-    #fxIntro .silk.r { right: 0; transform-origin: right; border-left: 3px solid #1B0908; }
-    #fxIntro.open .silk.l { transform: rotateY(-102deg); filter: brightness(.45); }
-    #fxIntro.open .silk.r { transform: rotateY(102deg); filter: brightness(.45); }
-    #fxIntro .silk::after { content: ''; position: absolute; top: 66%; width: clamp(44px, 8vw, 76px); aspect-ratio: 1; border-radius: 50%; border: 5px solid #EBCD8F; }
-    #fxIntro .silk::before { content: ''; position: absolute; top: calc(66% - 14px); width: 28px; height: 28px; border-radius: 50%; background: #EBCD8F; z-index: 1; }
-    #fxIntro .silk.l::after { right: 6%; }
-    #fxIntro .silk.r::after { left: 6%; }
-    #fxIntro .silk.l::before { right: calc(6% + clamp(44px, 8vw, 76px) / 2 - 14px); }
-    #fxIntro .silk.r::before { left: calc(6% + clamp(44px, 8vw, 76px) / 2 - 14px); }
-    #fxIntro .roof { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: max(100%, 640px); height: 16vh; z-index: 2;
-      background: repeating-linear-gradient(90deg, #1B0908 0 14px, #3B0B0D 14px 24px, #1B0908 24px 28px);
-      border-bottom: 5px solid #EBCD8F;
-      clip-path: polygon(0 0, 100% 0, 100% 58%, 93% 82%, 82% 96%, 50% 100%, 18% 96%, 7% 82%, 0 58%);
-      transition: opacity .65s; }
-    #fxIntro .plaque { position: absolute; top: 18.5vh; left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap;
-      padding: 8px 28px; background: #1B0908; border: 3px double #EBCD8F; color: #EBCD8F;
-      font: 700 clamp(26px, 5vw, 44px) 'Noto Serif CJK TC', 'Noto Serif TC', serif; letter-spacing: .25em; text-indent: .25em;
-      transition: opacity .65s; }
-    #fxIntro .halo { position: absolute; width: min(62vw, 300px); aspect-ratio: 1; border: 1px solid rgba(235, 205, 143,.48); border-radius: 50%; z-index: 1; animation: fxSpin 11s linear infinite; pointer-events: none; transition: opacity .45s; }
-    #fxIntro .halo::before, #fxIntro .halo::after { content: ''; position: absolute; inset: 14%; border: 1px solid rgba(235, 205, 143,.35); }
-    #fxIntro .halo::after { transform: rotate(45deg); }
-    #fxIntro svg { position: relative; z-index: 3; width: min(36vw, 172px); height: auto; transition: opacity .4s; }
-    #fxIntro svg * { stroke: #EBCD8F; stroke-width: .8; stroke-dasharray: 100; stroke-dashoffset: 100; fill-opacity: 0; animation: fxDraw 1.3s ease forwards, fxFill .65s 1.05s ease forwards; }
-    #fxIntro.open .roof, #fxIntro.open .plaque, #fxIntro.open .halo, #fxIntro.open svg { opacity: 0; }
     @keyframes fxDraw { to { stroke-dashoffset: 0; } }
     @keyframes fxFill { to { fill-opacity: 1; } }
     @keyframes fxSpin { to { transform: rotate(360deg); } }
@@ -285,7 +253,7 @@
     @keyframes modalFade { from { opacity: 0; } }
 
     @media (prefers-reduced-motion: reduce) {
-      #fxIntro, .btn-crimson::after, #appMain article::after, .fx-blot, .fx-dust, #subtlePetalsCanvas { display: none !important; }
+      .btn-crimson::after, #appMain article::after, .fx-blot, .fx-dust, #subtlePetalsCanvas { display: none !important; }
       .fx-char { clip-path: none !important; animation: none !important; color: #EBCD8F !important; -webkit-text-fill-color: #EBCD8F; }
       .fx-line, .rv, .slips.first .slip { opacity: 1 !important; transform: none !important; animation: none !important; clip-path: none !important; }
       .fx-scroll { animation: none !important; }
@@ -294,7 +262,6 @@
 
   </style>
 <style id="kdg-fonts">
-  #fxIntro .roof { display: none !important; }
   img[alt="Kiến trúc phủ đệ cổ phong"] { opacity: .9 !important; filter: blur(3px) brightness(.68) saturate(.85); transform: scale(1.03); }
   /* Ảnh gốc đã làm mờ sẵn trong tệp, máy không phải làm mờ lại mỗi khung hình */
   img[alt="Kiến trúc phủ đệ cổ phong"][src="/img/hero-soft.webp"] { filter: none; }
@@ -813,8 +780,106 @@
   @media (max-width:640px) { .mt-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem .75rem; } .mt-strip { width:1.1rem; font-size:.95rem; } .mt-open { gap:.35rem; } .mt-head .mt-strip { width:3rem; font-size:1.45rem; } }
 </style>
 <style id="kdg-tailwind"></style>
+<style id="kdg-khai-mon">
+  /* Trang mở đầu bằng video, luôn phủ kín màn hình ở mọi cỡ máy */
+  html.khai-mo, html.khai-mo body { overflow: hidden; }
+  #khaiMon { position: fixed; inset: 0; z-index: 200; overflow: hidden; background: #1B0908; color: #F1EAD6; display: grid; align-items: end; transition: opacity .9s ease; }
+  .khai-media { position: absolute; inset: 0; }
+  .khai-media :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  .khai-media video { opacity: 0; transition: opacity .6s ease; } .khai-media video.is-on { opacity: 1; }
+  .khai-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(27, 9, 8, .96) 0%, rgba(27, 9, 8, .78) 32%, rgba(27, 9, 8, .12) 66%, rgba(27, 9, 8, .3) 100%); }
+  .khai-words { position: relative; justify-self: center; display: grid; justify-items: center; gap: clamp(.5rem, 1.6vh, .9rem); text-align: center; padding: 1.25rem max(1.25rem, env(safe-area-inset-right)) calc(clamp(1.5rem, 7vh, 4.5rem) + env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+  .khai-crest { width: clamp(3.25rem, 9vh, 5.5rem); height: auto; }
+  .khai-han { font-size: clamp(2.6rem, min(14vw, 11vh), 6rem); line-height: 1.05; letter-spacing: .16em; margin-right: -.16em; color: #EBCD8F; }
+  body:not(#_):not(#__) .khai-name { font-family: 'Times New Roman', Tinos, serif !important; font-weight: 700; font-size: clamp(1.25rem, min(6vw, 5vh), 2.4rem); line-height: 1.2; text-transform: uppercase; letter-spacing: .04em; }
+  .khai-motto { font-size: clamp(.95rem, 2.4vh, 1.2rem); color: #EBCD8F; }
+  body #khaiBtn { margin-top: clamp(.35rem, 1.6vh, 1rem); min-height: 46px; padding: .7rem 2rem; font-size: 1rem; }
+  #khaiBtn:focus-visible { outline: 2px solid #EBCD8F !important; outline-offset: 3px; }
+  #khaiMon.is-leaving { opacity: 0; pointer-events: none; }
+  @media (max-height: 460px) { .khai-crest, .khai-motto { display: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Phóng to rồi thu nhỏ thật chậm; lúc bước vào thì tiến hẳn vào cảnh */
+    .khai-media { animation: khaiZoom 22s ease-in-out infinite alternate; }
+    #khaiMon.is-leaving .khai-media { scale: 1.18; transition: scale .95s ease-in; }
+    .khai-words > * { animation: khaiRise .9s cubic-bezier(.22, .7, .25, 1) both; }
+    .khai-words > :nth-child(2) { animation-delay: .12s; } .khai-words > :nth-child(3) { animation-delay: .24s; } .khai-words > :nth-child(4) { animation-delay: .36s; } .khai-words > :nth-child(5) { animation-delay: .48s; }
+  }
+  @keyframes khaiZoom { from { transform: scale(1); } to { transform: scale(1.1); } }
+  @keyframes khaiRise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
+</style>
 </head>
 <body class="antialiased selection:bg-crimson selection:text-ivory">
+<!--kdg:open-->
+<noscript><style>#khaiMon { display: none; }</style></noscript>
+<div id="khaiMon" role="dialog" aria-modal="true" aria-label="Trang mở đầu">
+  <div class="khai-media" aria-hidden="true">
+    <picture>
+      <source media="(max-aspect-ratio: 4/5)" srcset="/img/khai-mon-doc.webp" />
+      <img src="/img/khai-mon-ngang.webp" alt="" width="1280" height="720" fetchpriority="high" />
+    </picture>
+    <video muted loop playsinline preload="none" tabindex="-1" data-ngang="KHAI_MON_NGANG" data-doc="KHAI_MON_DOC"></video>
+  </div>
+  <div class="khai-words">
+    <svg class="khai-crest" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="49" fill="#3B0B0D" stroke="#EBCD8F" stroke-width="2"/>
+            <circle cx="50" cy="50" r="43.5" fill="none" stroke="#EBCD8F" stroke-width=".8"/>
+            <g transform="translate(5 3) scale(.9)">
+              <g fill="#EBCD8F">
+                <circle cx="50" cy="15.5" r="2.6"/><path d="M49 17h2v7h-2z"/>
+                <path d="M27 38Q37 36 41 24H59Q63 36 73 38Q66 41 62 40H38Q34 41 27 38Z"/>
+                <path d="M37 41h26v11H37z"/>
+                <path d="M12 58Q25 56 31 49H69Q75 56 88 58Q80 63 74 61H26Q20 63 12 58Z"/>
+                <path d="M24 63h52v16H24z"/>
+                <path d="M19 80h62v3H19zM25 85h50v3H25z"/>
+              </g>
+              <g fill="#3B0B0D">
+                <path d="M42 43h4v7h-4zM48 43h4v7h-4zM54 43h4v7h-4z"/>
+                <path d="M43 79V68Q50 62 57 68V79Z"/>
+                <path d="M29 66h9v9h-9zM62 66h9v9h-9z"/>
+              </g>
+              <g fill="#931522" stroke="#EBCD8F" stroke-width=".8">
+                <ellipse cx="17" cy="68" rx="3.6" ry="4.6"/>
+                <ellipse cx="83" cy="68" rx="3.6" ry="4.6"/>
+              </g>
+            </g>
+          </svg>
+    <div class="khai-han font-han">啓盈家</div>
+    <div class="khai-name">Khởi Doanh Gia Điển</div>
+    <p class="khai-motto"><span class="font-han">燈火長明</span> — <em>Đăng Hỏa Trường Minh</em></p>
+    <button type="button" id="khaiBtn" class="btn-crimson">Bước vào gia môn</button>
+  </div>
+</div>
+<script>
+/* Trang mở đầu: hiện ngay khi vào trang chủ, video tải sau ảnh tĩnh để không chờ */
+(() => {
+  const box = document.getElementById('khaiMon');
+  if (location.hash.length > 1) { box.remove(); return; }
+  const root = document.documentElement, video = box.querySelector('video');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+  const tall = matchMedia('(max-aspect-ratio: 4/5)');
+  root.classList.add('khai-mo');
+  // Màn hình dọc dùng khung dọc, màn hình ngang dùng khung ngang; xoay máy thì đổi theo
+  const load = () => { const src = tall.matches ? video.dataset.doc : video.dataset.ngang; if (video.getAttribute('src') === src) return; video.classList.remove('is-on'); video.src = src; video.play().catch(() => {}); };
+  video.addEventListener('playing', () => video.classList.add('is-on'));
+  if (!still) { if (document.readyState === 'complete') load(); else addEventListener('load', load, { once: true }); tall.addEventListener('change', load); }
+  const wake = () => { if (document.hidden) video.pause(); else if (video.src) video.play().catch(() => {}); };
+  document.addEventListener('visibilitychange', wake);
+  let gone = false;
+  const enter = () => {
+    if (gone) return;
+    gone = true;
+    removeEventListener('load', load); tall.removeEventListener('change', load); document.removeEventListener('visibilitychange', wake); document.removeEventListener('keydown', key);
+    root.classList.remove('khai-mo');
+    box.classList.add('is-leaving');
+    dispatchEvent(new Event('kdg:vao'));
+    setTimeout(() => { video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.querySelector('header a, header button')?.focus({ preventScroll: true }); document.activeElement?.blur(); }, still ? 0 : 950);
+  };
+  const key = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target === document.body)) enter(); if (e.key === 'Tab') { e.preventDefault(); document.getElementById('khaiBtn').focus(); } };
+  document.addEventListener('keydown', key);
+  document.getElementById('khaiBtn').onclick = enter;
+})();
+</script>
+<!--/kdg:open-->
 <script id="kdg-api">
 /* Kết nối dữ liệu chung: mọi thay đổi được gửi lên máy chủ, nơi kiểm tra đăng nhập và vai trò. */
 window.kdgApi = (() => {
@@ -1903,7 +1968,7 @@ window.kdgApi = (() => {
       }));
 
       let last = 0;
-      const resting = () => document.hidden || document.documentElement.classList.contains('kdg-fx-off') || document.querySelector('.kdg-modal-backdrop.is-open, #modalOverlay:not(.hidden), #fxIntro');
+      const resting = () => document.hidden || document.documentElement.classList.contains('kdg-fx-off') || document.querySelector('#khaiMon, .kdg-modal-backdrop.is-open, #modalOverlay:not(.hidden)');
       function tick(now) {
         requestAnimationFrame(tick);
         // 30 khung hình mỗi giây là đủ mượt cho hoa rơi; nghỉ khi không ai nhìn thấy
@@ -1936,37 +2001,6 @@ window.kdgApi = (() => {
       if (!reducedMotion) requestAnimationFrame(tick);
     })();
 
-    // Opening double-door manor gate (once per session)
-    (function initIntroGate() {
-      if (reducedMotion) return;
-      let seen = false;
-      try {
-        seen = sessionStorage.getItem('kdgIntro') === '1';
-        sessionStorage.setItem('kdgIntro', '1');
-      } catch (e) {}
-      const crest = document.querySelector('header svg[aria-label^="Logo"]');
-      if (seen || !crest) return;
-
-      const box = document.createElement('div');
-      box.id = 'fxIntro';
-      box.setAttribute('aria-hidden', 'true');
-      box.innerHTML = '<div class="silk l"></div><div class="silk r"></div><div class="roof"></div><div class="plaque">啓盈家</div><div class="halo"></div>';
-      const big = crest.cloneNode(true);
-      big.removeAttribute('class');
-      big.querySelectorAll('circle,path,ellipse').forEach((el) => el.setAttribute('pathLength', '100'));
-      box.appendChild(big);
-      document.body.appendChild(box);
-
-      let opened = false;
-      const open = () => {
-        if (opened) return;
-        opened = true;
-        box.classList.add('open');
-        setTimeout(() => box.remove(), 1200);
-      };
-      box.onclick = open;
-      setTimeout(open, 2200);
-    })();
 
     renderAll();
   </script>
@@ -2226,7 +2260,7 @@ function siteImages() {
 }
 function applyLogo() {
   const url = db.imgs['site:logo'];
-  document.querySelectorAll('header svg[aria-label^="Logo"], .kdg-crest-svg, #fxIntro > svg').forEach((svg) => {
+  document.querySelectorAll('header svg[aria-label^="Logo"], .kdg-crest-svg, .khai-crest').forEach((svg) => {
     let i = svg.querySelector('.kdg-logo-img'); svg.classList.toggle('has-logo', !!url);
     if (!url) return i?.remove();
     if (!i) { i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); i.setAttribute('class', 'kdg-logo-img'); i.setAttribute('width', '100%'); i.setAttribute('height', '100%'); i.setAttribute('preserveAspectRatio', 'xMidYMid slice'); svg.append(i); }
@@ -2240,7 +2274,7 @@ function editImage(k) {
 }
 function textAt(el, x, y) { for (const n of el.childNodes) { if (n.nodeType !== 3 || !n.nodeValue.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); if ([...r.getClientRects()].some((b) => x >= b.left - 4 && x <= b.right + 4 && y >= b.top - 4 && y <= b.bottom + 4)) return n; } }
 document.addEventListener('click', (e) => {
-  if (!editing || pass || !can('edit') || e.target.closest('#editDone, form, input, select, textarea, #fxIntro')) return;
+  if (!editing || pass || !can('edit') || e.target.closest('#editDone, form, input, select, textarea')) return;
   const t = e.target, origin = t.closest('button, a'), stop = () => { e.preventDefault(); e.stopPropagation(); };
   if (t.tagName === 'IMG') { stop(); return editImage(t.dataset.key); }
   const n = textAt(t, e.clientX, e.clientY) || (origin && [...origin.querySelectorAll('*'), origin].map((x) => textAt(x, e.clientX, e.clientY)).find(Boolean));
@@ -2346,14 +2380,6 @@ if (hosted) (async () => {
   }
 
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reduced) {
-    let seenCrest = false;
-    try { seenCrest = sessionStorage.getItem('kdg_crest_seen') === '1'; } catch (e) {}
-    if (!seenCrest) {
-      try { sessionStorage.setItem('kdg_crest_seen', '1'); } catch (e) {}
-      setTimeout(() => playCrest(2500), 280);
-    }
-  }
 
   window.kdgFX = { playCrest, hideCrest };
 })();
@@ -4725,6 +4751,9 @@ body > * { flex: 0 0 auto; }
   };
   key = currentView;
   timer = setTimeout(decorate, 180);
+
+  /* Rời trang mở đầu thì trang chủ mới diễn hiệu ứng, không diễn khuất phía sau */
+  addEventListener('kdg:vao', () => { key = ''; window.renderAll(); });
 
   const baseTab = window.setHomeTab;
   window.setHomeTab = function (n) {

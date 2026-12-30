@@ -14,7 +14,9 @@ describe("trang Gia Điển", () => {
       const html = renderSitePage(p, "https://example.test");
       expect(html).toContain(`<link rel="canonical" href="${p.path}" />`);
       expect(html).toContain(`<h1>${p.heading}</h1>`);
-      expect(html).not.toContain("<!--kdg:");
+      expect(html).not.toContain("<!--kdg:head");
+      expect(html).not.toContain("<!--kdg:main");
+      expect(html.includes('id="khaiMon"')).toBe(p.path === "/");
     }
   });
 

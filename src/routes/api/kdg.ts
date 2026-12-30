@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// The Gia Điển page (public/gia-dien.html) reads and saves its shared data here.
+// The Gia Điển page (src/site/gia-dien.html) reads and saves its shared data here.
 // Every action checks the caller's session and role itself.
 export const Route = createFileRoute("/api/kdg")({
   server: {

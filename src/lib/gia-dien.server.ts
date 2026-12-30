@@ -1,3 +1,5 @@
+import tallVideo from "../assets/khai-mon-doc.mp4.asset.json";
+import wideVideo from "../assets/khai-mon-ngang.mp4.asset.json";
 import page from "../site/gia-dien.html?raw";
 import css from "../site/tailwind.css?raw";
 import { HOME, SITE_NAME, SITE_PAGES, type SitePage } from "./gia-dien-pages";
@@ -24,7 +26,7 @@ function head(p: SitePage, origin: string): string {
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="${esc(image)}" />
-  ${p.path === HOME.path ? `<link rel="preload" as="image" href="/img/hero-soft.webp" fetchpriority="high" />\n  <script type="application/ld+json">${inScript(site)}</script>` : ""}
+  ${p.path === HOME.path ? `<script type="application/ld+json">${inScript(site)}</script>` : ""}
   <script>window.kdgPages = ${inScript(views)};</script>`;
 }
 
@@ -35,7 +37,12 @@ function main(p: SitePage): string {
 
 /** The site's page with the head and opening text of one address; the page's script then draws the full view. */
 export function renderSitePage(p: SitePage, origin: string): string {
-  return page
+  // Only the home address opens with the video; a link to an inner page goes straight there.
+  const body =
+    p === HOME
+      ? page.replace("KHAI_MON_NGANG", wideVideo.url).replace("KHAI_MON_DOC", tallVideo.url)
+      : page.replace(/<!--kdg:open-->[\s\S]*<!--\/kdg:open-->/, "");
+  return body
     .replace("<!--kdg:head-->", () => head(p, origin))
     .replace('<style id="kdg-tailwind"></style>', () => `<style id="kdg-tailwind">${css}</style>`)
     .replace("<!--kdg:main-->", () => main(p));
