@@ -1336,18 +1336,10 @@ window.kdgApi = (() => {
                 </div>
               </div>
 
-              <div class="hidden lg:flex lg:col-span-2 flex-col items-center justify-center py-14 border-r hairline-dark select-none">
-                <div class="w-px h-10 bg-gold/30 mb-5"></div>
-                <span class="ornate-diamond mb-5"></span>
-                <div class="text-vertical-han font-han text-gold/85 text-lg">燈火長明</div>
-                <span class="ornate-diamond mt-5"></span>
-                <div class="w-px h-10 bg-gold/30 mt-5"></div>
-              </div>
-
-              <div class="lg:col-span-3 px-6 py-12 lg:py-14 flex flex-col items-center justify-center gap-6 bg-[#260D0B]/30">
-                <div class="hero-scroll-frame shrink-0">
-                  <img src="/img/scroll.webp" decoding="async" data-key="site:scroll" alt="Tranh cổ phong phủ đệ" />
-                </div>
+              <div class="kdg-music-column lg:col-span-5 px-6 py-12 lg:py-14 flex flex-col items-center justify-center bg-[#260D0B]/30">
+                <div class="kdg-music-scroll">
+                  <div class="kdg-music-paper">
+                    <img src="/img/scroll.webp" width="544" height="706" decoding="async" loading="lazy" data-key="site:scroll" alt="Tranh cổ phong phủ đệ" class="kdg-music-backdrop" />
                 <div class="home-player ${isPlayingMusic ? 'is-playing' : ''}" id="heroGuqinPlayer">
                   <svg class="qin" viewBox="0 0 272 62" aria-label="Cổ cầm thất huyền">
                     <path d="M8 8Q8 4 16 4H214Q224 4 232 9Q244 8 262 10Q268 11 268 18V46Q268 53 260 54Q244 55 232 53Q224 58 214 58H16Q8 58 8 52Q14 42 8 34V28Q14 20 8 8Z" fill="#3B0B0D" stroke="#EBCD8F" stroke-width="1"/>
@@ -1359,7 +1351,7 @@ window.kdgApi = (() => {
                     <path class="string" d="M24 17H256"/><path class="string" d="M24 22H256"/><path class="string" d="M24 27H256"/>
                     <path class="string" d="M24 32H256"/><path class="string" d="M24 37H256"/><path class="string" d="M24 42H256"/><path class="string" d="M24 47H256"/>
                   </svg>
-                  <div class="w-full flex items-center justify-between gap-2 text-[11px]">
+                  <div class="kdg-music-controls w-full flex items-center justify-between gap-2 text-[11px]">
                     <div class="min-w-0">
                       <div class="font-han text-gold tracking-wider truncate">拾貳 · 家曲 · 伯虎说</div>
                       <div class="text-ivory/65 truncate">Bá Hổ Thuyết</div>
@@ -1370,6 +1362,8 @@ window.kdgApi = (() => {
                   <div class="kdg-quote">
                     <blockquote id="heroQuote">${quoteLines(window.kdg?.quote?.() || HOME_QUOTE)}</blockquote>
                     ${window.kdg?.canEdit() ? '<button type="button" onclick="kdgSys.editQuote()">Sửa trích dẫn</button>' : ''}
+                  </div>
+                </div>
                   </div>
                 </div>
               </div>
@@ -4472,7 +4466,9 @@ body > * { flex: 0 0 auto; }
   button, a, select, label, summary, [role="button"] { touch-action: manipulation; }
 
   /* Tai thỏ, góc bo và thanh điều hướng của máy: nội dung không nằm dưới các vùng đó */
-  body > header { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  /* Trình duyệt trong ứng dụng đã chừa phần trên; không cộng vùng tai thỏ thêm lần nữa. */
+  body > header { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  @media (display-mode: standalone) { body > header { padding-top: env(safe-area-inset-top); } }
   #appMain { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   body > footer { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #musicPlayerWidget { margin-bottom: env(safe-area-inset-bottom); margin-right: env(safe-area-inset-right); }
@@ -4716,6 +4712,37 @@ body > * { flex: 0 0 auto; }
   /* Dải chức danh: nền giấy đậm, chữ son; chỉ Gia chủ dùng nền son */
   #appMain .mg-slip { background: #EADFC6; color: #931522; border-left: 1px solid rgba(133, 98, 58, .42); }
   #appMain .mg-head .mg-slip { background: #931522; color: #FAF5E7; border-left: 0; }
+</style>
+<style id="kdg-music-scroll">
+  /* Cùng cơ chế mở giấy và hai trục của tiêu đề, nhưng là cuộn thư nằm ngang chứa cả Gia khúc. */
+  #appMain .kdg-music-column { min-width: 0; padding-inline: clamp(18px, 3vw, 40px); }
+  .kdg-music-scroll { position: relative; isolation: isolate; width: 100%; min-width: 0; margin-block: 8px; padding-inline: 10px; --mo: 1; clip-path: inset(-12px calc((50% - 12px) * (1 - var(--mo)) - 10px * var(--mo))); }
+  .kdg-music-scroll::before, .kdg-music-scroll::after { content: ''; position: absolute; z-index: 3; top: -8px; bottom: -8px; width: 12px; border-block: 7px solid #EBCD8F; background: linear-gradient(90deg, #3B0B0D, #91603B 25%, #EBCD8F 48%, #704629 68%, #3B0B0D); box-shadow: 0 2px 7px rgba(0, 0, 0, .3); pointer-events: none; }
+  .kdg-music-scroll::before { left: calc((50% - 12px) * (1 - var(--mo))); }
+  .kdg-music-scroll::after { right: calc((50% - 12px) * (1 - var(--mo))); }
+  .kdg-music-paper { position: relative; isolation: isolate; overflow: hidden; min-height: 230px; padding: clamp(22px, 3vw, 36px) clamp(16px, 2vw, 26px); border-block: 2px solid #91603B; background: #3B0B0D; }
+  #appMain .kdg-music-backdrop { position: absolute; z-index: -2; inset: -5px; width: calc(100% + 10px); max-width: none; height: calc(100% + 10px); object-fit: cover; object-position: 50% 43%; filter: blur(2.5px); opacity: .6; pointer-events: none; }
+  .kdg-music-paper::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(27, 9, 8, .65), rgba(27, 9, 8, .5) 50%, rgba(27, 9, 8, .7)); pointer-events: none; }
+  #appMain .kdg-music-scroll .home-player { width: 100%; min-width: 0; gap: 18px; flex: none; }
+  .kdg-music-scroll .qin { max-width: 480px; }
+  .kdg-music-scroll .kdg-music-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+  .kdg-music-scroll .kdg-music-controls .truncate { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.5; }
+  .kdg-music-scroll .kdg-music-controls .text-ivory\/65 { color: #F1EAD6; }
+  .kdg-music-scroll .kdg-quote { padding-top: 14px; }
+  .kdg-music-scroll .kdg-quote p { color: #F1EAD6; font-size: 1rem; text-shadow: 0 1px 4px #1B0908; }
+  .kdg-music-scroll .kdg-quote p.font-han { color: #EBCD8F; }
+  @media (max-width: 639px) {
+    .kdg-music-scroll .kdg-music-controls { grid-template-columns: minmax(0, 1fr) auto; }
+    .kdg-music-scroll .kdg-music-controls > div { grid-column: 1 / -1; text-align: center; }
+    .kdg-music-scroll #heroQinPlayBtn { justify-self: end; }
+    .kdg-music-scroll .kdg-hero-more { justify-self: start; }
+    .kdg-music-scroll .kdg-music-controls { max-width: 230px; }
+    .kdg-music-scroll .kdg-quote p { font-size: .95rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.kdg-fx-off):not(.kdg-still) .kdg-music-scroll { animation: kdgMoThu 1.4s .2s cubic-bezier(.45, 0, .2, 1) both; }
+    html.khai-mo .kdg-music-scroll { animation-play-state: paused !important; }
+  }
 </style>
 <style id="kdg-motion">
   /* Hiệu ứng động toàn web. Tắt theo công tắc trong trình phát (kdg-fx-off) hoặc cài đặt giảm chuyển động của máy. */

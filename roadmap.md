@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Sửa khoảng dư ở đầu trang/menu trên điện thoại; thử trạng thái khách và Gia chủ mô phỏng ở năm kích cỡ, giữ menu dùng được
+- [x] Trải ngang khung ảnh Gia khúc, làm mờ nền, đặt đàn và trích dẫn trong cuộn thư mở ngang; kiểm tra bốn kích cỡ và công tắc hiệu ứng
 - [x] Tăng âm lượng Gia khúc lên 100%, tự phát khi vào web; giữ tạm dừng khi chuyển trang/cập nhật bài, thử trên máy tính và điện thoại với trình phát mô phỏng
 - [x] Sửa nguồn video cho Vercel; đã thử phát trên máy tính và điện thoại, xác nhận bản Vercel cũ tải video lỗi 404
 - [ ] Xác nhận video trên Vercel sau khi người dùng triển khai lại mã mới
