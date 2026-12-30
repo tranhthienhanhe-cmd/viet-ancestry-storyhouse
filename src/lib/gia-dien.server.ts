@@ -9,13 +9,16 @@ const esc = (s: string) =>
 const inScript = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
 function head(p: SitePage, origin: string): string {
-  const image = `${origin}/img/chia-se.jpg`;
+  const image = `${origin}/img/anh-bia.jpg`;
   const views = Object.fromEntries(SITE_PAGES.map((x) => [x.view, { path: x.path, title: x.title }]));
   const site = { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, inLanguage: "vi" };
   return `<title>${esc(p.title)}</title>
   <meta name="description" content="${esc(p.description)}" />
   <link rel="canonical" href="${p.path}" />
-  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta property="og:site_name" content="${SITE_NAME}" />
   <meta property="og:locale" content="vi_VN" />
   <meta property="og:type" content="website" />
@@ -24,6 +27,8 @@ function head(p: SitePage, origin: string): string {
   <meta property="og:image" content="${esc(image)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:alt" content="Múa đèn lồng cá chép trong phủ đệ cổ phong" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="${esc(image)}" />
   ${p.path === HOME.path ? `<script type="application/ld+json">${inScript(site)}</script>` : ""}
