@@ -1825,7 +1825,7 @@ window.kdgApi = (() => {
               osc.type = 'triangle';
               osc.frequency.setValueAtTime(notes[melodyStep++ % notes.length], audioCtx.currentTime);
               gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-              gain.gain.exponentialRampToValueAtTime(0.045, audioCtx.currentTime + 0.05);
+              gain.gain.exponentialRampToValueAtTime(0.09, audioCtx.currentTime + 0.05);
               gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 1.45);
               osc.connect(gain); gain.connect(audioCtx.destination);
               osc.start(); osc.stop(audioCtx.currentTime + 1.5);
@@ -2158,18 +2158,19 @@ async function loadInbox() {
 
 /* --- Nhạc: tệp tải lên, link âm thanh, YouTube, hoặc giai điệu mô phỏng --- */
 const synth = toggleMusicPlay;
-const bgm = new Audio(); bgm.loop = true; let loaded = false;
+const bgm = new Audio(); bgm.loop = true; bgm.volume = 1; let loaded = false;
+let musicPaused = false, musicStarting = false;
 const store = (mode, run) => new Promise((ok, no) => { const o = indexedDB.open('kdg-audio', 1); o.onupgradeneeded = () => o.result.createObjectStore('files'); o.onerror = () => no(o.error); o.onsuccess = () => { const tx = o.result.transaction('files', mode), r = run(tx.objectStore('files')); tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => no(tx.error); }; });
 const ytId = (u) => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/) || [])[1];
 function syncMusic() {
   const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
-  set('playPauseLabel', isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'); set('heroQinPlayBtn', isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc');
-  set('musicStatusText', isPlayingMusic ? (db.track ? 'Đang phát: ' + db.track.title : 'Đang phát giai điệu mô phỏng (chưa có bản thu gốc)') : 'Sẵn sàng');
+  set('playPauseLabel', (isPlayingMusic || musicStarting) ? 'Tạm dừng' : 'Thưởng nhạc'); set('heroQinPlayBtn', (isPlayingMusic || musicStarting) ? 'Tạm dừng' : 'Thưởng nhạc');
+  set('musicStatusText', isPlayingMusic ? (db.track ? 'Đang phát: ' + db.track.title : 'Đang phát giai điệu mô phỏng (chưa có bản thu gốc)') : (musicStarting ? 'Đang mở nhạc...' : musicPaused ? 'Đã tạm dừng' : 'Sẵn sàng'));
   $('heroGuqinPlayer')?.classList.toggle('is-playing', isPlayingMusic);
   document.body.classList.toggle('kdg-playing', isPlayingMusic);
   if (ytId(db.track?.url)) document.querySelectorAll('a[href*="youtube.com/watch"][title^="Thưởng nhạc"]').forEach((a) => { a.href = db.track.url; a.title = 'Thưởng nhạc — ' + db.track.title; });
 }
-bgm.onplay = () => { isPlayingMusic = true; syncMusic(); }; bgm.onpause = () => { isPlayingMusic = false; syncMusic(); };
+bgm.onplay = () => { if (musicPaused) return bgm.pause(); musicStarting = false; isPlayingMusic = true; syncMusic(); }; bgm.onpause = () => { isPlayingMusic = false; syncMusic(); };
 const ytFrame = () => $('ytBox')?.querySelector('iframe');
 const ytSend = (msg) => ytFrame()?.contentWindow?.postMessage(JSON.stringify(msg), '*');
 const ytCmd = (func, args = []) => ytSend({ event: 'command', func, args });
@@ -2178,11 +2179,11 @@ const ytStopTimers = () => { clearTimeout(ytWait); clearInterval(ytHello); };
 const ytClose = () => { ytStopTimers(); $('ytBox')?.remove(); };
 /* Khung YouTube bình thường được giấu. Chỉ khi máy chặn tự phát mới hiện ra để người nghe chạm một lần, có tiếng là ẩn lại. */
 const ytShow = (on) => { const b = $('ytBox'); if (!b) return; b.classList.toggle('is-open', on); b.setAttribute('aria-hidden', String(!on)); b.inert = !on; };
-const ytAwait = () => { clearTimeout(ytWait); ytWait = setTimeout(() => { isPlayingMusic = false; syncMusic(); ytShow(true); $('musicStatusText').textContent = 'Chạm nút phát trong khung nhạc'; }, 5000); };
+const ytAwait = () => { clearTimeout(ytWait); ytWait = setTimeout(() => { if (musicPaused) return; musicStarting = false; isPlayingMusic = false; syncMusic(); ytShow(true); $('musicStatusText').textContent = 'Chạm nút phát trong khung nhạc'; }, 5000); };
 function ytOpen(id) {
   document.body.insertAdjacentHTML('beforeend', `<div id="ytBox" class="kdg-yt" aria-hidden="true"><div class="kdg-yt-head"><p><strong>Chạm nút phát trong khung để nghe</strong>Có tiếng nhạc là khung tự ẩn.</p><button type="button" id="ytCloseBtn" aria-label="Đóng khung nhạc">×</button></div><iframe title="Gia khúc" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&playsinline=1&origin=${encodeURIComponent(location.origin)}"></iframe><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Không phát được? Mở trên YouTube</a></div>`);
   ytShow(false);
-  $('ytCloseBtn').onclick = () => { ytClose(); isPlayingMusic = false; syncMusic(); };
+  $('ytCloseBtn').onclick = pauseMusic;
   /* Gọi lại cho tới khi trình phát trả lời: lời gọi đầu có thể tới trước khi nó sẵn sàng. */
   ytHello = setInterval(() => ytSend({ event: 'listening', id: 'kdg-yt' }), 400);
 }
@@ -2191,26 +2192,59 @@ window.addEventListener('message', (e) => {
   if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || e.source !== ytFrame()?.contentWindow) return;
   let d; try { d = JSON.parse(e.data); } catch (err) { return; }
   clearInterval(ytHello);
-  if (d.event === 'onError') { ytClose(); isPlayingMusic = false; syncMusic(); $('musicStatusText').textContent = 'Bài này không nghe được trên web'; return toast('YouTube không cho phát bài này trên web. Quản trị viên hãy chọn liên kết khác.'); }
-  const st = d.event === 'onStateChange' ? d.info : d.info?.playerState;
-  if (st === 0) { ytCmd('seekTo', [0, true]); ytCmd('playVideo'); }
-  else if (st === 1) { clearTimeout(ytWait); ytShow(false); if (!isPlayingMusic) isPlayingMusic = true; syncMusic(); }
-  else if (st === 2 && isPlayingMusic) { isPlayingMusic = false; syncMusic(); }
-});
-toggleMusicPlay = async function () {
-  const t = db.track;
-  if (!t) { synth(); return syncMusic(); }
-  if (ytId(t.url)) {
-    if (isPlayingMusic) { ytStopTimers(); ytCmd('pauseVideo'); isPlayingMusic = false; return syncMusic(); }
-    if (ytFrame()) ytCmd('playVideo'); else ytOpen(ytId(t.url));
-    isPlayingMusic = true; ytAwait(); syncMusic(); $('musicStatusText').textContent = 'Đang mở nhạc...';
-    return;
+  if (d.event === 'onError') { ytClose(); musicStarting = false; isPlayingMusic = false; syncMusic(); $('musicStatusText').textContent = 'Bài này không nghe được trên web'; return toast('YouTube không cho phát bài này trên web. Quản trị viên hãy chọn liên kết khác.'); }
+  if (d.event === 'onReady') {
+    ytCmd('setVolume', [100]);
+    if (!musicPaused) { ytCmd('unMute'); ytCmd('playVideo'); }
   }
-  if (isPlayingMusic) return bgm.pause();
-  if (!loaded) { if (t.file) { const f = await store('readonly', (s) => s.get('track')).catch(() => null); if (!f) return toast('Tệp nhạc không có trên trình duyệt này.'); bgm.src = URL.createObjectURL(f); } else bgm.src = t.url; loaded = true; }
-  bgm.play().catch(() => toast('Không phát được. Hãy tải tệp nhạc lên.'));
+  const st = d.event === 'onStateChange' ? d.info : d.info?.playerState;
+  if (st === 0 && !musicPaused) { ytCmd('seekTo', [0, true]); ytCmd('playVideo'); }
+  else if (st === 1) {
+    if (musicPaused) { ytCmd('pauseVideo'); return; }
+    clearTimeout(ytWait); musicStarting = false; ytShow(false); isPlayingMusic = true; ytCmd('setVolume', [100]); syncMusic();
+  }
+  else if (st === 2) { musicStarting = false; isPlayingMusic = false; syncMusic(); }
+});
+function pauseMusic() {
+  musicPaused = true; musicStarting = false; ytStopTimers(); ytCmd('pauseVideo'); ytShow(false); bgm.pause();
+  if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; }
+  isPlayingMusic = false; syncMusic();
+}
+async function startMusic() {
+  if (musicPaused || isPlayingMusic || musicStarting) return;
+  const t = db.track;
+  if (!t) return;
+  musicStarting = true;
+  if (ytId(t.url)) {
+    if (ytFrame()) { ytCmd('setVolume', [100]); ytCmd('unMute'); ytCmd('playVideo'); } else ytOpen(ytId(t.url));
+    ytAwait(); syncMusic(); return;
+  }
+  if (!loaded) {
+    if (t.file) { const f = await store('readonly', (s) => s.get('track')).catch(() => null); if (!f) { musicStarting = false; return toast('Tệp nhạc không có trên trình duyệt này.'); } bgm.src = URL.createObjectURL(f); }
+    else bgm.src = t.url;
+    loaded = true;
+  }
+  if (musicPaused) { musicStarting = false; return; }
+  bgm.volume = 1;
+  await bgm.play().catch(() => { musicStarting = false; syncMusic(); $('musicStatusText').textContent = 'Chạm vào trang để bắt đầu nghe nhạc'; });
+}
+toggleMusicPlay = function () {
+  if (isPlayingMusic || musicStarting) { pauseMusic(); return; }
+  musicPaused = false;
+  if (!db.track) { synth(); return syncMusic(); }
+  return startMusic();
 };
-function useTrack(t) { if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; } bgm.pause(); ytClose(); loaded = false; isPlayingMusic = false; db.track = t; saveLocal(); if (!t?.file) save(); closeModal(); renderAll(); toggleMusicPlay(); }
+/* Máy chặn tự phát có tiếng: thử lại ngay trong lần chạm/nhấn phím đầu tiên, không tự bật sau khi đã tạm dừng. */
+function unlockMusic(e) {
+  if (!e.isTrusted || musicPaused || isPlayingMusic || e.target.closest?.('[onclick="toggleMusicPlay()"], #ytBox')) return;
+  musicStarting = false;
+  startMusic();
+}
+document.addEventListener('click', unlockMusic, true);
+document.addEventListener('keydown', unlockMusic, true);
+window.addEventListener('kdg:vao', () => { if (!musicPaused && !isPlayingMusic) { musicStarting = false; startMusic(); } });
+
+function useTrack(t) { if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; } bgm.pause(); ytClose(); loaded = false; musicStarting = false; isPlayingMusic = false; db.track = t; saveLocal(); if (!t?.file) save(); closeModal(); renderAll(); toggleMusicPlay(); }
 function openMusic() {
   if (!can('music')) return toast('Bạn chưa được cấp quyền đổi nhạc.');
   openModal(`<div class="space-y-4 text-sm"><h2 class="font-serif text-2xl">Đổi nhạc</h2><label class="btn-crimson block text-center py-3 cursor-pointer">Chọn tệp nhạc (MP3, M4A...)<input id="mFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" class="hidden"/></label>${hosted ? '' : `<form id="mLink" class="flex gap-2"><input name="url" type="url" required placeholder="Hoặc dán link https://" ${field}/><button class="btn-outline-dark px-4">Phát</button></form>`}<p class="text-xs">Tệp tối đa 20 MB, lưu trên trình duyệt này.</p></div>`);
@@ -2339,8 +2373,8 @@ window.addEventListener('hashchange', follow);
 setInterval(() => { if (currentView === 'events' && !editing) { const s = $('countdownBox'); if (!s) return; const t = document.createElement('div'); t.innerHTML = renderEvents(); const n = t.querySelector('#countdownBox'); if (n) s.innerHTML = n.innerHTML; } }, 30000);
 
 let lastShared = null, localPick = false;
-const kdgSwitchTrack = (t, play) => { const was = isPlayingMusic || play; bgm.pause(); ytClose(); loaded = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); if (was) toggleMusicPlay(); };
-window.kdgSys = { quote, saveQuote, editQuote, siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
+const kdgSwitchTrack = (t, play) => { if (play) musicPaused = false; bgm.pause(); ytClose(); loaded = false; musicStarting = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); startMusic(); };
+window.kdgSys = { quote, saveQuote, editQuote, siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); else startMusic(); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
 window.kdg = { quote, events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
 currentView = viewHere(); named(currentView);
 if (PATHS[currentView] && location.hash) { try { history.replaceState(null, '', address(currentView)); } catch (e) { /* bỏ qua */ } }

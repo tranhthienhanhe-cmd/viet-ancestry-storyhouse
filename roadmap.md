@@ -1,5 +1,6 @@
 # Roadmap
 
+- [x] Tăng âm lượng Gia khúc lên 100%, tự phát khi vào web; giữ tạm dừng khi chuyển trang/cập nhật bài, thử trên máy tính và điện thoại với trình phát mô phỏng
 - [x] Sửa nguồn video cho Vercel; đã thử phát trên máy tính và điện thoại, xác nhận bản Vercel cũ tải video lỗi 404
 - [ ] Xác nhận video trên Vercel sau khi người dùng triển khai lại mã mới
 - [x] Đưa trang gốc lên web, giữ nguyên giao diện
