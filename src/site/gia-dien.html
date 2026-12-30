@@ -1284,6 +1284,9 @@ window.kdgApi = (() => {
       <span class="kdg-chi-seal font-han">${seal}</span>
       <div class="min-w-0"><div class="font-han text-xs tracking-[0.28em] text-crimson">${han}</div><h2 class="font-serif text-2xl sm:text-3xl text-maroon">${title}</h2></div>
     </header>`;
+    /* Câu trích dẫn dưới trình phát ở trang chủ; quản trị viên thay được, dòng chữ Hán giữ đứng. */
+    const HOME_QUOTE = '啓於一念，盈於同心。\nKhởi ư nhất niệm, doanh ư đồng tâm.';
+    const quoteLines = (text) => text.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => `<p${/\p{Script=Han}/u.test(t) ? ' class="font-han"' : ''}>${escapeHtml(t)}</p>`).join('');
     const homeCouplet = (han, hv, vi) => `<div class="kdg-chi-couplet">
       <p class="font-han text-lg sm:text-xl text-maroon tracking-[0.14em]">${han}</p>
       <p class="font-serif italic text-base sm:text-lg text-[#33140F]/85">${hv}</p>
@@ -1362,6 +1365,11 @@ window.kdgApi = (() => {
                       <div class="text-ivory/65 truncate">Bá Hổ Thuyết</div>
                     </div>
                     <button type="button" onclick="toggleMusicPlay()" id="heroQinPlayBtn" class="btn-outline-light px-3 py-1.5 text-[11px] shrink-0 whitespace-nowrap">${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}</button>
+                    <button type="button" class="kdg-hero-more" onclick="kdgPortal.openPlayer()" aria-label="Danh sách nhạc và hiệu ứng" title="Danh sách nhạc và hiệu ứng"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                  </div>
+                  <div class="kdg-quote">
+                    <blockquote id="heroQuote">${quoteLines(window.kdg?.quote?.() || HOME_QUOTE)}</blockquote>
+                    ${window.kdg?.canEdit() ? '<button type="button" onclick="kdgSys.editQuote()">Sửa trích dẫn</button>' : ''}
                   </div>
                 </div>
               </div>
@@ -2216,7 +2224,7 @@ const key = (s) => { let h = 0; for (let i = 0; i < s.length; i += Math.max(1, s
 function apply() {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode()); ) {
-    const p = n.parentElement; if (n._orig !== undefined || !n.nodeValue.trim() || p.closest('script,style,textarea,form,#editDone,.fx-char')) continue;
+    const p = n.parentElement; if (n._orig !== undefined || !n.nodeValue.trim() || p.closest('script,style,textarea,form,#editDone,.fx-char,.kdg-quote')) continue;
     const v = db.edits[area(p) + '|' + n.nodeValue.trim()]; if (v !== undefined) { n._orig = n.nodeValue.trim(); n.nodeValue = v; }
   }
   document.querySelectorAll('#appMain img, footer img').forEach((i) => { i.dataset.key ||= key(i.getAttribute('src') || ''); const v = db.imgs[i.dataset.key]; if (v && i.getAttribute('src') !== v) i.src = v; });
@@ -2231,6 +2239,22 @@ function editText(current, k, origin) {
   $('edForm').onsubmit = async (e) => { e.preventDefault(); db.edits = { ...db.edits, [k]: $('edValue').value.trim() }; if (await save()) { closeModal(); renderAll(); } };
   $('edReset').onclick = async () => { const next = { ...db.edits }; delete next[k]; db.edits = next; if (await save()) { closeModal(); renderAll(); } };
   if (origin) $('edOpen').onclick = () => { closeModal(); pass = true; origin.click(); pass = false; };
+}
+const quote = () => db.edits['site:quote'] || HOME_QUOTE;
+/* Chữ trống nghĩa là trở về câu mặc định. */
+async function saveQuote(text) {
+  if (!can('edit')) return false;
+  const old = db.edits, next = { ...old }, v = text.trim();
+  if (v) next['site:quote'] = v; else delete next['site:quote'];
+  db.edits = next;
+  const ok = await save(); if (!ok) { if (db.edits === next) db.edits = old; return false; }
+  renderAll(); toast(v ? 'Đã lưu trích dẫn, mọi người mở web sẽ thấy câu mới.' : 'Đã trở về trích dẫn mặc định.'); return true;
+}
+function editQuote() {
+  if (!can('edit')) return;
+  openModal(`<form id="quoteForm" class="space-y-3 text-sm"><h2 class="font-serif text-2xl">Sửa trích dẫn</h2><label class="block" for="quoteValue">Câu trích dẫn (mỗi dòng xuống hàng riêng)</label><textarea id="quoteValue" rows="4" maxlength="300" required ${field}>${E(quote())}</textarea><button class="btn-crimson w-full py-2">Lưu trích dẫn</button><button type="button" id="quoteReset" class="btn-outline-dark w-full py-2">Về mặc định</button></form>`);
+  $('quoteForm').onsubmit = async (e) => { e.preventDefault(); if (await saveQuote($('quoteValue').value)) closeModal(); };
+  $('quoteReset').onclick = async () => { if (await saveQuote('')) closeModal(); };
 }
 async function storeImage(canvas, type = 'image/jpeg') {
   if (!hosted) { const r = await window.kdgApi.upload(canvas.toDataURL(type, 0.85)); if (!r.ok) throw new Error(r.error); return r.url; }
@@ -2276,6 +2300,7 @@ function textAt(el, x, y) { for (const n of el.childNodes) { if (n.nodeType !== 
 document.addEventListener('click', (e) => {
   if (!editing || pass || !can('edit') || e.target.closest('#editDone, form, input, select, textarea')) return;
   const t = e.target, origin = t.closest('button, a'), stop = () => { e.preventDefault(); e.stopPropagation(); };
+  if (t.closest('.kdg-quote')) { stop(); return editQuote(); }
   if (t.tagName === 'IMG') { stop(); return editImage(t.dataset.key); }
   const n = textAt(t, e.clientX, e.clientY) || (origin && [...origin.querySelectorAll('*'), origin].map((x) => textAt(x, e.clientX, e.clientY)).find(Boolean));
   if (n && !n.parentElement.closest('.fx-char')) { stop(); return editText(n.nodeValue.trim(), area(n.parentElement) + '|' + (n._orig ?? n.nodeValue.trim()), origin); }
@@ -2315,8 +2340,8 @@ setInterval(() => { if (currentView === 'events' && !editing) { const s = $('cou
 
 let lastShared = null, localPick = false;
 const kdgSwitchTrack = (t, play) => { const was = isPlayingMusic || play; bgm.pause(); ytClose(); loaded = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); if (was) toggleMusicPlay(); };
-window.kdgSys = { siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
-window.kdg = { events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
+window.kdgSys = { quote, saveQuote, editQuote, siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
+window.kdg = { quote, events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
 currentView = viewHere(); named(currentView);
 if (PATHS[currentView] && location.hash) { try { history.replaceState(null, '', address(currentView)); } catch (e) { /* bỏ qua */ } }
 applyMembers(); renderAll(); listen();
@@ -2896,6 +2921,10 @@ if (hosted) (async () => {
     if (img) { img.src = url; img.hidden = !url; }
     if (clear) clear.hidden = !url;
   }
+  async function saveQuote(e) {
+    e.preventDefault();
+    if (await window.kdgSys.saveQuote(e.submitter?.value === 'reset' ? '' : e.target.elements.quote.value)) openAdmin('content');
+  }
   async function siteImage(key, input) {
     const ok = input ? await window.kdgSys.replaceImage(key, input.files[0]) : await window.kdgSys.resetImage(key);
     if (ok) openAdmin('content');
@@ -3121,7 +3150,7 @@ if (hosted) (async () => {
     } else if (t === 'announcements') {
       body = `<section class="kdg-admin-card"><h3>Bảng thông báo</h3><p>Đăng, chỉnh sửa, ghim và gỡ thông báo chung của gia môn.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.openAnnouncements()">Quản lý thông báo</button></section>${state.announcements.map(a => `<article class="kdg-admin-card"><span class="text-xs">${esc(a.category)} · ${esc(a.date)}${a.pinned ? ' · Đã ghim' : ''}</span><h3>${esc(a.title)}</h3><p>${esc(a.body)}</p><button class="btn-outline-dark px-3 py-1.5 text-xs" onclick="kdgPortal.editAnnouncement('${esc(a.id)}')">Chỉnh sửa</button></article>`).join('')}`;
     } else if (t === 'content') {
-      body = `<section class="kdg-admin-card"><h3>Nội dung & hình ảnh website</h3><p>Chỉnh sửa Gia môn chí, Gia huấn, đề thi, chức vị và Gia sự trực tiếp trên trang. Đại sự ký được quản lý ở mục Sửa trang.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.close(); navigate('admin')">Mở Sửa trang</button></section><section class="kdg-admin-card"><h3>Hình ảnh website</h3><p>Chọn ảnh mới là lưu ngay vào web chung; người đang mở web sẽ thấy sau dưới một phút.</p><div class="kdg-site-imgs">${window.kdgSys.siteImages().map((i) => `<figure><img src="${esc(i.src)}" alt="${esc(i.name)}"><figcaption><strong>${esc(i.name)}</strong><small>${esc(i.hint)}</small><div class="kdg-pf-pick"><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Đổi ${esc(i.name)}" onchange="kdgPortal.siteImage('${i.key}', this)"></label>${i.custom ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.siteImage('${i.key}')">Về mặc định</button>` : ''}</div></figcaption></figure>`).join('')}</div></section><section class="kdg-admin-card"><h3>Các hình ảnh khác</h3><p>Ảnh đại diện, ảnh bìa: mở Hồ sơ của từng người ở mục Nhân gia. Ảnh kỷ niệm, ảnh hoạt động: bấm “Đổi ảnh” ngay tại mục đó ở trang Gia môn lệ.</p>${allowed('members') ? `<button class="btn-outline-dark px-4 py-2 text-xs" onclick="kdgPortal.openAdmin('members')">Mở Nhân gia</button>` : ''}</section>`;
+      body = `<section class="kdg-admin-card"><h3>Nội dung & hình ảnh website</h3><p>Chỉnh sửa Gia môn chí, Gia huấn, đề thi, chức vị và Gia sự trực tiếp trên trang. Đại sự ký được quản lý ở mục Sửa trang.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.close(); navigate('admin')">Mở Sửa trang</button></section><section class="kdg-admin-card"><h3>Trích dẫn trang chủ</h3><p>Hiện dưới nút Thưởng nhạc. Mỗi dòng xuống hàng riêng, tối đa 300 ký tự.</p><form class="space-y-3" onsubmit="kdgPortal.saveQuote(event)"><textarea name="quote" aria-label="Trích dẫn trang chủ" rows="3" maxlength="300" required class="input-paper w-full p-2 text-sm">${esc(window.kdgSys.quote())}</textarea><div class="flex flex-wrap gap-2"><button class="btn-crimson px-4 py-2 text-xs">Lưu trích dẫn</button><button value="reset" formnovalidate class="btn-outline-dark px-4 py-2 text-xs">Về mặc định</button></div></form></section><section class="kdg-admin-card"><h3>Hình ảnh website</h3><p>Chọn ảnh mới là lưu ngay vào web chung; người đang mở web sẽ thấy sau dưới một phút.</p><div class="kdg-site-imgs">${window.kdgSys.siteImages().map((i) => `<figure><img src="${esc(i.src)}" alt="${esc(i.name)}"><figcaption><strong>${esc(i.name)}</strong><small>${esc(i.hint)}</small><div class="kdg-pf-pick"><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Đổi ${esc(i.name)}" onchange="kdgPortal.siteImage('${i.key}', this)"></label>${i.custom ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.siteImage('${i.key}')">Về mặc định</button>` : ''}</div></figcaption></figure>`).join('')}</div></section><section class="kdg-admin-card"><h3>Các hình ảnh khác</h3><p>Ảnh đại diện, ảnh bìa: mở Hồ sơ của từng người ở mục Nhân gia. Ảnh kỷ niệm, ảnh hoạt động: bấm “Đổi ảnh” ngay tại mục đó ở trang Gia môn lệ.</p>${allowed('members') ? `<button class="btn-outline-dark px-4 py-2 text-xs" onclick="kdgPortal.openAdmin('members')">Mở Nhân gia</button>` : ''}</section>`;
     } else if (t === 'backup') {
       body = `<section class="kdg-admin-card"><h3>Sao lưu dữ liệu Gia môn</h3><p>Bản sao chứa hồ sơ, văn thư, thông báo, gia quy và nội dung website; không chứa mật khẩu hoặc phiên đăng nhập. Hãy cất riêng vì có thông tin nội bộ.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.exportBackup()">Tải bản sao lưu</button></section>${isMaster() ? '<section class="kdg-admin-card"><h3>Khôi phục nội dung website</h3><p>Khôi phục chữ, ảnh, Đại sự ký từ bản sao. Không ghi đè tài khoản, quyền hoặc văn thư. Các dữ liệu đó được quản lý ở từng mục để giữ lịch sử.</p><label class="kdg-admin-label">Tệp sao lưu JSON<input type="file" accept="application/json,.json" onchange="kdgPortal.restoreContent(event)" class="input-paper w-full p-2"></label></section>' : ''}`;
     }
@@ -3869,7 +3898,6 @@ if (hosted) (async () => {
     if (!main || currentView !== 'home') return;
     const hero = main.querySelector('.view-enter > section.hero-scope');
     if (!hero || hero.querySelector('.kdg-hero-fx')) return;
-    hero.querySelector('#heroGuqinPlayer')?.insertAdjacentHTML('beforeend', '<button type="button" class="kdg-hero-list" onclick="kdgPortal.openPlayer()">Danh sách nhạc · Hiệu ứng</button>');
     hero.insertAdjacentHTML('beforeend', '<div class="kdg-hero-fx" aria-hidden="true"><div class="kdg-mist kdg-mist-a"></div><div class="kdg-mist kdg-mist-b"></div><div class="kdg-lamp-glow"></div><div class="kdg-lantern kdg-lantern-a"><i></i></div><div class="kdg-lantern kdg-lantern-b"><i></i></div></div>');
   }
   function openPlayer() {
@@ -3927,7 +3955,7 @@ if (hosted) (async () => {
     handleRecover,
     logout,
     openProfile,
-    siteImage, swapImage, saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory, calMove, addActivity, removeActivity, adminAddTrack, adminRemoveTrack, adminUseTrack, playTrack, toggleFx, openPlayer,
+    siteImage, swapImage, saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory, calMove, addActivity, removeActivity, adminAddTrack, adminRemoveTrack, adminUseTrack, playTrack, toggleFx, openPlayer, saveQuote,
     promptChangePw, securityAct, securityPw,
     openAnnouncements,
     addAnnouncement,
@@ -4497,9 +4525,15 @@ body > * { flex: 0 0 auto; }
   @media (max-width: 639px) { .kdg-lantern-a { right: .9rem; } .kdg-lantern-b { display: none; } .kdg-lamp-glow { width: 12rem; height: 10rem; } }
 
   /* Trình phát: danh sách nhạc theo dịp và công tắc hiệu ứng */
-  .kdg-hero-list { align-self: stretch; padding: .35rem .5rem; font-size: .75rem; letter-spacing: .06em; color: rgba(235, 205, 143, .85); border-top: 1px solid rgba(235, 205, 143, .22); text-align: center; }
-  .kdg-hero-list:hover { color: #EBCD8F; }
-  @media (pointer: coarse) { .kdg-hero-list { min-height: 40px; } }
+  .kdg-hero-more { flex: none; display: grid; place-items: center; width: 2rem; min-height: 2rem; color: #EBCD8F; border: 1px solid rgba(235, 205, 143, .4); }
+  .kdg-hero-more:hover { border-color: #EBCD8F; }
+  @media (pointer: coarse) { .kdg-hero-more { width: 40px; } }
+  .kdg-quote { align-self: stretch; padding-top: .7rem; border-top: 1px solid rgba(235, 205, 143, .22); text-align: center; }
+  .kdg-quote p { margin: 0; font-size: .9rem; line-height: 1.55; font-style: italic; color: rgba(241, 234, 214, .88); overflow-wrap: anywhere; }
+  .kdg-quote p.font-han { font-style: normal; letter-spacing: .08em; color: #EBCD8F; }
+  .kdg-quote p + p { margin-top: .3rem !important; }
+  .kdg-quote button { margin-top: .5rem; padding: .3rem .75rem; font-size: .75rem; color: #EBCD8F; border: 1px solid rgba(235, 205, 143, .4); }
+  .kdg-quote button:hover { border-color: #EBCD8F; }
   .kdg-playlist { margin-top: .75rem; }
   .kdg-playlist-title { font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(235, 205, 143, .75); margin-bottom: .35rem; }
   .kdg-playlist ul { display: grid; gap: 2px; max-height: 9.5rem; overflow-y: auto; overscroll-behavior: contain; margin-bottom: .6rem; }

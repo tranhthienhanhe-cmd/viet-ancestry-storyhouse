@@ -49,3 +49,4 @@ Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguy�
 - [x] Sửa hiệu ứng cuộn thư ở tiêu đề: giấy phải mở ra cùng hai trục
 - [ ] Sơ đồ trang cho Google và khai báo địa chỉ chính thức: chờ web được công bố và có địa chỉ
 - [x] Trang mở đầu bằng video của người dùng, vừa vào web là thấy, vừa khít điện thoại, máy tính bảng, laptop
+- [x] Trích dẫn dưới trình phát trang chủ, quản trị viên tự sửa được
