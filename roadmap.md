@@ -66,3 +66,5 @@ Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguy�
 - [x] Trang mở đầu bằng video của người dùng, vừa vào web là thấy, vừa khít điện thoại, máy tính bảng, laptop
 - [x] Trích dẫn dưới trình phát trang chủ, quản trị viên tự sửa được
 - [x] Logo làm biểu tượng trên thẻ trình duyệt; khung hình video làm ảnh bìa khi gửi link
+- [x] Đăng nhập trên bản Vercel: chuyển yêu cầu về máy chủ dữ liệu chung (cần triển khai lại Vercel)
+- [x] Nhạc trên Vercel phát không đúng bài đã chọn: cùng lỗi không tới được dữ liệu chung (cần triển khai lại Vercel, lưu lại bài)

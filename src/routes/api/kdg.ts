@@ -18,6 +18,9 @@ export const Route = createFileRoute("/api/kdg")({
         }
         if (typeof body !== "object" || body === null || Array.isArray(body))
           return Response.json({ ok: false, error: "Yêu cầu không hợp lệ." }, { status: 400 });
+        const { fromPublishedSite } = await import("@/lib/kdg-upstream.server");
+        const forwarded = await fromPublishedSite(request, "/api/kdg", text);
+        if (forwarded) return forwarded;
         const { kdgAction } = await import("@/lib/kdg.server");
         // The visitor's network address, used only to slow down repeated wrong passwords.
         const address =

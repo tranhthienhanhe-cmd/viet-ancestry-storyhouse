@@ -1,11 +1,10 @@
+import { MEDIA_ORIGIN } from "./gia-dien-origin";
 import tallVideo from "../assets/khai-mon-doc.mp4.asset.json";
 import wideVideo from "../assets/khai-mon-ngang.mp4.asset.json";
 import page from "../site/gia-dien.html?raw";
 import css from "../site/tailwind.css?raw";
 import { HOME, SITE_NAME, SITE_PAGES, type SitePage } from "./gia-dien-pages";
 
-// Asset paths are served by Lovable, not by an external deployment's origin.
-const MEDIA_ORIGIN = "https://viet-ancestry-storyhouse.lovable.app";
 
 const esc = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
