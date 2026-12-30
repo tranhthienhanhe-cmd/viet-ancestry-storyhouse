@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Thu gọn đầu trang và Gia khúc trên điện thoại, làm nút nhẹ mắt; kiểm tra 320/394/430px, máy tính bảng và giữ nguyên laptop; 37 kiểm thử đạt
+
 - [x] Giảm độ mờ ảnh Gia khúc, tinh chỉnh nút nhạc và danh sách cho hài hòa
 
 - [x] Khung Gia khúc phủ kín toàn vùng trên mọi thiết bị, không hở nền dưới

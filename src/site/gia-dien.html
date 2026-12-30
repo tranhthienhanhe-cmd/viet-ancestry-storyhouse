@@ -4755,14 +4755,28 @@ body > * { flex: 0 0 auto; }
     .kdg-music-scroll .kdg-quote p { font-size: .9rem; }
   }
   @media (max-width: 639px) {
-    .kdg-music-paper { min-height: 0; padding: 16px 12px; }
-    #appMain .kdg-music-scroll .home-player { gap: 12px; }
-    .kdg-music-scroll .kdg-music-controls { grid-template-columns: minmax(0, 1fr) auto; }
-    .kdg-music-scroll .kdg-music-controls > div { grid-column: 1 / -1; text-align: center; }
-    .kdg-music-scroll #heroQinPlayBtn { justify-self: end; }
-    .kdg-music-scroll .kdg-hero-more { justify-self: start; }
-    .kdg-music-scroll .kdg-music-controls { max-width: 230px; }
-    .kdg-music-scroll .kdg-quote p { font-size: .95rem; }
+    /* Thu gọn trên điện thoại, không thay kiểu cuộn thư hoặc bố cục laptop. */
+    #appMain section.hero-scope > .grid > div:first-child { padding-block: 22px; }
+    #appMain section.hero-scope .my-10 { margin-block: 20px; }
+    #appMain section.hero-scope .space-y-4 > * + * { margin-top: 12px; }
+    #appMain section.hero-scope h1 { font-size: 2.25rem; letter-spacing: .1em; }
+    #appMain section.hero-scope h1 + p { font-size: 1.2rem; letter-spacing: .04em; }
+    #appMain section.hero-scope .my-10 > .flex { gap: 10px; padding-top: 10px; }
+    #appMain section.hero-scope .my-10 button { min-height: 40px; padding: 8px 14px; border-radius: 5px; font-weight: 500; }
+    #appMain section.hero-scope .my-10 + div { gap: 8px; padding-top: 14px; }
+    #appMain .hero-scroll-frame.kdg-music-scroll { padding: 10px 7px; }
+    .kdg-music-scroll::before, .kdg-music-scroll::after { height: 7px; border-inline-width: 4px; }
+    .kdg-music-paper { min-height: 0; padding: 15px 14px; }
+    #appMain .kdg-music-scroll .home-player { gap: 10px; }
+    .kdg-music-scroll .qin { width: 72%; max-width: 230px; }
+    .kdg-music-scroll .kdg-music-controls { grid-template-columns: minmax(0, 1fr) auto auto; width: 100%; max-width: 360px; gap: 8px; }
+    .kdg-music-scroll .kdg-music-controls > div { grid-column: auto; text-align: left; }
+    .kdg-music-scroll .kdg-music-controls .font-han { letter-spacing: .03em; }
+    #appMain .kdg-music-scroll #heroQinPlayBtn { padding: 8px 12px; font-size: 12px; font-weight: 500; border-radius: 6px; border-color: color-mix(in srgb, var(--music-gold) 45%, transparent); background: color-mix(in srgb, var(--music-son) 78%, var(--music-ink)); box-shadow: none; letter-spacing: .02em; }
+    #appMain .kdg-music-scroll .kdg-hero-more { border-radius: 6px; border-color: color-mix(in srgb, var(--music-gold) 40%, transparent); background: color-mix(in srgb, var(--music-ink) 35%, transparent); }
+    .kdg-music-scroll .kdg-quote { width: 100%; padding-top: 10px; }
+    .kdg-music-scroll .kdg-quote p { font-size: .9rem; line-height: 1.65; letter-spacing: .02em; }
+    #appMain .kdg-music-scroll .kdg-quote p + p { margin-top: 5px; }
   }
   @media (prefers-reduced-motion: no-preference) {
     html:not(.kdg-fx-off):not(.kdg-still) .kdg-music-scroll { animation: kdgUnroll 1.2s .25s cubic-bezier(.6, 0, .25, 1) both; }
