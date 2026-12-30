@@ -12,4 +12,4 @@
 - [x] Trung tâm quản trị thống nhất: tổng quan, nhân gia, phân quyền, xét duyệt, thông báo, gia quy, nội dung, sao lưu
 - [x] Cưỡng chế quyền trên máy chủ, lịch sử đáng tin cậy và trạng thái văn thư theo ngày hiệu lực
 - [x] Kiểm tra chức năng và bố cục trên điện thoại, máy tính bảng, máy tính
-- [ ] Gia quy thập điều: tệp bổ sung vẫn là thất điều; chờ đúng bản mười điều từ người dùng
+- [x] Dùng bản Gia quy thất điều hiện có theo xác nhận của người dùng
