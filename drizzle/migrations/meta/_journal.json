@@ -1,13 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1798611370177,
-      "tag": "0000_kdg_login_attempts",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
