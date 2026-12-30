@@ -37,8 +37,9 @@ Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguy�
 - [x] Lịch sự kiện & hoạt động ở Gia môn lệ: hoạt động sắp diễn ra, chúc mừng gia niên, chủ đề avatar – ảnh bìa theo dịp; hiện ở trang chủ
 - [x] Hiệu ứng hoa rơi, ánh đèn lồng, sương mờ, chuyển cảnh nhẹ; có công tắc bật/tắt
 - [ ] Gia quy thập điều: tài liệu chỉ có tên mười điều, chưa có nội dung chính thức — chờ người dùng gửi bản đầy đủ (đang dùng bản bảy điều)
-- [ ] Kiểm tra và sửa lỗi không thưởng nhạc được
-- [ ] Quản trị viên đổi được toàn bộ hình ảnh trên web, lưu xong mọi người thấy ngay; rà lại phân quyền QTV
-- [ ] Rà theme toàn web, sửa ô và nhãn to/dính nhau, đồng bộ các thiết bị
-- [ ] Kiểm tra chữ dòng trên và dòng dưới dính nhau ở mọi trang (bắt đầu từ Gia môn lệ)
-- [ ] Đổi font chữ thường sang font mềm hơn; giữ font chữ Hán, Times New Roman chỉ ở tiêu đề chính
+- [x] Kiểm tra và sửa lỗi không thưởng nhạc được
+- [x] Quản trị viên đổi được toàn bộ hình ảnh trên web, lưu xong mọi người thấy ngay; rà lại phân quyền QTV
+- [x] Rà theme toàn web, sửa ô và nhãn to/dính nhau, đồng bộ các thiết bị
+- [x] Kiểm tra chữ dòng trên và dòng dưới dính nhau ở mọi trang (bắt đầu từ Gia môn lệ)
+- [x] Đổi font chữ thường sang font mềm hơn; giữ font chữ Hán, Times New Roman chỉ ở tiêu đề chính
+- [x] Cân lại màu toàn web cho nhất quán, hài hòa, dịu mắt
