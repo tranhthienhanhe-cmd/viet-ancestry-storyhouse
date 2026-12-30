@@ -300,8 +300,8 @@ export async function kdgAction(body: Rec, address = "unknown"): Promise<Rec> {
       if (matched === "initial") {
         if (!newPassword)
           return { ok: false, needNewPw: true, error: "Đây là mật khẩu ban đầu. Hãy đặt mật khẩu riêng để tiếp tục." };
-        if (newPassword.length < 8 || newPassword === password)
-          return { ok: false, needNewPw: true, error: "Mật khẩu mới phải từ 8 ký tự trở lên và khác mật khẩu ban đầu." };
+        if (newPassword.length < 6 || newPassword === password)
+          return { ok: false, needNewPw: true, error: "Mật khẩu mới phải từ 6 ký tự trở lên và khác mật khẩu ban đầu." };
         await setPassword(member.code, newPassword);
         await systemLog("Đặt mật khẩu riêng", `${member.code} đã thay mật khẩu ban đầu.`);
       }
@@ -332,7 +332,7 @@ export async function kdgAction(body: Rec, address = "unknown"): Promise<Rec> {
       const social = str(body["social"], 300).trim();
       const password = str(body["pw"], 200);
       if (!name) return { ok: false, error: "Hãy điền tên account." };
-      if (password.length < 8) return { ok: false, error: "Mật khẩu phải từ 8 ký tự trở lên." };
+      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
       const registerKey = `reg:${address}`;
       if (minutesBlocked(await readAttempts(registerKey), Date.now()))
         return { ok: false, error: "Đã có quá nhiều lượt đăng ký từ kết nối này. Xin thử lại sau một giờ." };
@@ -404,7 +404,7 @@ export async function kdgAction(body: Rec, address = "unknown"): Promise<Rec> {
     case "changePw": {
       const code = str(body["code"], 12);
       const password = str(body["pw"], 200);
-      if (password.length < 8) return { ok: false, error: "Mật khẩu phải từ 8 ký tự trở lên." };
+      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
       let allowed = false;
       const result = await changePortal(token, (portal, actor) => {
         const target = portal.members.find((m) => m.code === code);

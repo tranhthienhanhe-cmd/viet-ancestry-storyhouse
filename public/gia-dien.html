@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" content="#0E0000" />
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KHỞI DOANH GIA ĐIỂN — 啓盈家 · 家典</title>
   <meta name="description" content="Gia điển của Khởi Doanh Gia theo phong cách cổ phong: chức vị, danh lục thành viên, gia quy, đại sự ký, văn thư và thông báo." />
@@ -2712,7 +2714,7 @@ if (hosted) (async () => {
           </div>
           <div>
             <label class="block text-xs text-maroon font-bold mb-1">Mật khẩu cá nhân</label>
-            <input id="kdgRegPw" type="password" required minlength="8" placeholder="Ít nhất 8 ký tự" class="input-paper w-full px-3 py-2 text-sm" />
+            <input id="kdgRegPw" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" class="input-paper w-full px-3 py-2 text-sm" />
           </div>
           <label class="flex items-start gap-2 text-xs text-[#260808]/85 cursor-pointer pt-1">
             <input id="kdgRegAck" type="checkbox" required class="mt-0.5" />
@@ -2747,9 +2749,9 @@ if (hosted) (async () => {
     try { res = await api.login(id, pw); } catch (x) { toast('Chưa kết nối được máy chủ, xin thử lại.'); return; }
     // Mật khẩu ban đầu chỉ dùng được một lần: phải đặt mật khẩu riêng mới vào được.
     while (res.needNewPw) {
-      const np = await ask('Đây là mật khẩu ban đầu. Đặt mật khẩu riêng của bạn (ít nhất 8 ký tự):', '', 'password');
+      const np = await ask('Đây là mật khẩu ban đầu. Đặt mật khẩu riêng của bạn (ít nhất 6 ký tự):', '', 'password');
       if (np === null) { toast('Cần đặt mật khẩu riêng để đăng nhập.'); return; }
-      if (np.length < 8 || np === pw) { toast('Mật khẩu mới phải từ 8 ký tự trở lên và khác mật khẩu ban đầu.'); continue; }
+      if (np.length < 6 || np === pw) { toast('Mật khẩu mới phải từ 6 ký tự trở lên và khác mật khẩu ban đầu.'); continue; }
       try { res = await api.login(id, pw, np); } catch (x) { toast('Chưa kết nối được máy chủ, xin thử lại.'); return; }
     }
     if (!res.ok) { toast(res.error || 'Đăng nhập chưa thành công.'); return; }
@@ -3002,8 +3004,8 @@ if (hosted) (async () => {
   }
 
   async function promptChangePw(code) {
-    const np = await ask('Nhập mật khẩu mới (ít nhất 8 ký tự):', '', 'password');
-    if (!np || np.length < 8) { if (np !== null) toast('Mật khẩu phải từ 8 ký tự trở lên.'); return; }
+    const np = await ask('Nhập mật khẩu mới (ít nhất 6 ký tự):', '', 'password');
+    if (!np || np.length < 6) { if (np !== null) toast('Mật khẩu phải từ 6 ký tự trở lên.'); return; }
     let res;
     try { res = await api.changePw(code, np); } catch (x) { res = {}; }
     if (!res.ok) { toast(res.error || 'Chưa đổi được mật khẩu.'); return; }
@@ -4201,6 +4203,63 @@ body > * { flex: 0 0 auto; }
 @media(max-width:1023px){ .kdg-admin-layout { grid-template-columns:155px minmax(0,1fr); }.kdg-admin-content{padding:16px;}.kdg-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media(max-width:767px){ .kdg-admin-center { width:calc(100vw - 20px) !important; max-height:calc(100dvh - 20px); }.kdg-admin-layout { display:block; min-height:0; }.kdg-admin-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; border-right:0; border-bottom:1px solid #B6A17B; padding:10px; }.kdg-admin-nav button { padding:9px 4px; text-align:center; font-size:.78rem; }.kdg-admin-content { padding:14px; }.kdg-admin-heading{font-size:1.25rem;}.kdg-admin-filter{grid-template-columns:repeat(2,minmax(0,1fr));}.kdg-admin-filter > button{grid-column:1/-1;}.kdg-admin-center #kdgPortalBody{padding:0 !important;}.kdg-admin-card{padding:12px;} }
 </style>
+<style id="kdg-devices">
+  /* Tương thích iPhone, Android, máy tính bảng và máy tính. Khối này đứng cuối cùng. */
+  html { -webkit-tap-highlight-color: rgba(248, 215, 148, .18); scroll-padding-top: 4.5rem; }
+  body { min-height: 100dvh; }
+  #kdgGoldDustCanvas { height: 100dvh; }
+  #appMain img { max-width: 100%; }
+  button, a, select, label, summary, [role="button"] { touch-action: manipulation; }
+
+  /* Tai thỏ, góc bo và thanh điều hướng của máy: nội dung không nằm dưới các vùng đó */
+  body > header { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #appMain { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  body > footer { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #musicPlayerWidget { margin-bottom: env(safe-area-inset-bottom); margin-right: env(safe-area-inset-right); }
+  #toastContainer { top: calc(5rem + env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); max-width: min(24rem, calc(100vw - 2rem)); }
+  .kdg-crest-skip { bottom: calc(24px + env(safe-area-inset-bottom)); right: calc(24px + env(safe-area-inset-right)); }
+  .kdg-modal-backdrop, #modalOverlay {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    overscroll-behavior: contain;
+  }
+  .kdg-modal-panel, #modalBox { max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+
+  /* Màn hình thấp (điện thoại xoay ngang): huy hiệu chào và hộp thoại vừa chiều cao */
+  @media (max-height: 520px) {
+    .kdg-crest-medallion { width: min(260px, 50dvh); height: min(260px, 50dvh); }
+    .kdg-crest-caption { margin-top: 10px; }
+    .kdg-crest-skip { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .kdg-modal-backdrop, #modalOverlay { align-items: flex-start; }
+  }
+
+  /* Danh mục trên điện thoại và máy tính bảng: cuộn được khi dài hơn màn hình (nhất là lúc xoay ngang) */
+  #mobileMenu { max-height: calc(100dvh - 4rem - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+
+  /* Danh lục trên máy tính bảng: ô lọc và ô tìm xuống hàng riêng, không bị cắt chữ */
+  @media (min-width: 640px) and (max-width: 1099px) {
+    #appMain .mg-bar { grid-template-columns: 1fr; gap: 12px; }
+    #appMain .mg-find { display: grid; grid-template-columns: minmax(11rem, 1fr) 2fr; gap: 12px; }
+  }
+
+  /* Màn hình cảm ứng: ô nhập không làm iPhone tự phóng to, nút đủ lớn để chạm */
+  @media (pointer: coarse) {
+    body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { font-size: 16px !important; }
+    body button:is(.btn-crimson, .btn-outline-dark, .btn-outline-light, .kdg-tab-btn, .kdg-crest-skip, .kdg-pf-clear), body > header button, .kdg-admin-nav button, #appMain .mg-tabs button { min-height: 40px; }
+    #mobileMenu button { min-height: 44px; }
+    .kdg-home-more { min-height: 36px; padding-inline: 4px; }
+    #appMain a.text-gold { display: inline-block; padding-block: 8px; }
+    .kdg-pf-pickbtn { min-height: 40px; display: inline-flex; align-items: center; }
+  }
+
+  /* Điện thoại: chữ nhỏ nhất vẫn đọc được */
+  @media (max-width: 639px) {
+    #appMain .mg-find { grid-template-columns: 10.25rem minmax(0, 1fr); }
+    body :is(.text-xs, .text-\[11px\], .text-\[10px\]) { font-size: 12px; }
+    body .kdg-badge { font-size: 11px; }
+    .kdg-data-table { font-size: 13px; }
+  }
+</style>
+
 
 </body>
 </html>

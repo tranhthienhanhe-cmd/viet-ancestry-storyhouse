@@ -27,3 +27,8 @@ Theo tài liệu yêu cầu website (bản đọc 30.12):
 Chưa làm (tài liệu ghi là tùy chọn hoặc cần người dùng quyết định):
 - [ ] Danh sách nhạc riêng cho gia niên, khánh lễ — chờ người dùng muốn thêm
 - [ ] Tông nền đen – chữ vàng kim trong tài liệu khác với thiết kế đỏ son nền giấy đang dùng — giữ thiết kế hiện tại cho tới khi người dùng yêu cầu đổi
+
+Bảo mật theo mục XV của tài liệu:
+- [x] Tạm khóa khi nhập sai mật khẩu 5 lần, buộc thay mật khẩu ban đầu, văn thư riêng tư, lịch sử chi tiết, mục Bảo mật cho Gia chủ
+
+- [x] Tối ưu giao diện trên iPhone, Android, máy tính bảng và máy tính (vùng tai thỏ, ô nhập không tự phóng to, nút đủ lớn để chạm, xoay ngang)
