@@ -67,7 +67,7 @@ export function auditChanges(before: Portal, after: Portal): { action: string; d
     if (!old) changes.push({ action: "Gửi văn thư", detail: `${p.id} — ${p.type}` });
     else if (JSON.stringify(old) !== JSON.stringify(p)) changes.push({ action: "Xét duyệt văn thư", detail: `${p.id}: ${old.status} → ${p.status}${p.effectApplied && !old.effectApplied ? " · Đã áp dụng" : ""}` });
   }
-  for (const [key, action] of [["announcements", "Cập nhật thông báo"], ["music", "Cập nhật Gia khúc"], ["rules", "Tu đính Gia quy"], ["extraRules", "Bổ sung Gia quy"]]) {
+  for (const [key, action] of [["announcements", "Cập nhật thông báo"], ["music", "Cập nhật Gia khúc"], ["rules", "Tu đính Gia quy"], ["extraRules", "Bổ sung Gia quy"], ["memories", "Cập nhật kỷ niệm chung"]]) {
     if (key && action && JSON.stringify(Reflect.get(before, key)) !== JSON.stringify(Reflect.get(after, key))) changes.push({ action, detail: "Đã lưu thay đổi vào dữ liệu chung." });
   }
   return changes;

@@ -109,6 +109,29 @@ describe("what a save may change", () => {
     expect(byOther.members[1]?.avatar).toBe("");
   });
 
+  it("lets the sender withdraw an open petition or answer a request for more, and nobody else", () => {
+    const base = (status: string): Portal => ({ ...stored(), petitions: [petition("PET-MINE", { memberCode: plain.code, status })] });
+    const send = (p: Partial<Petition>) => ({ ...base("x"), petitions: [petition("PET-MINE", { memberCode: plain.code, ...p })] });
+    expect(mergePortal(base("Chờ xét duyệt"), send({ status: "Đã hủy" }), plain).petitions[0]?.status).toBe("Đã hủy");
+    expect(mergePortal(base("Đã phê duyệt"), send({ status: "Đã hủy" }), plain).petitions[0]?.status).toBe("Đã phê duyệt");
+    expect(mergePortal(base("Chờ xét duyệt"), send({ status: "Đã phê duyệt" }), plain).petitions[0]?.status).toBe("Chờ xét duyệt");
+    const more = mergePortal(base("Yêu cầu bổ sung"), send({ status: "Chờ xét duyệt", extra: "Bổ sung", reason: "Đổi lý do" }), plain).petitions[0];
+    expect(more?.status).toBe("Chờ xét duyệt");
+    expect(more?.extra).toBe("Bổ sung");
+    expect(more?.reason).toBe("Lý do");
+    const other = member("QD-0099", "member");
+    expect(mergePortal(base("Chờ xét duyệt"), send({ status: "Đã hủy" }), other).petitions[0]?.status).toBe("Chờ xét duyệt");
+    expect(mergePortal(base("Chờ xét duyệt"), send({ status: "Đã hủy" }), null).petitions[0]?.status).toBe("Chờ xét duyệt");
+  });
+
+  it("lets only those with the content permission keep shared memories, with safe picture addresses", () => {
+    const memories = [{ id: "m1", title: "Khai lập", date: "09.04.2026", image: "javascript:alert(1)", note: "" }, { id: "m2", title: "Đồng khánh", date: "", image: "/api/kdg-img/123e4567-e89b-12d3-a456-426614174000.jpg", note: "" }];
+    expect(mergePortal(stored(), { ...stored(), memories }, plain).memories).toBeUndefined();
+    const saved = mergePortal(stored(), { ...stored(), memories }, master).memories;
+    expect(saved?.map((m) => m.image)).toEqual(["", "/api/kdg-img/123e4567-e89b-12d3-a456-426614174000.jpg"]);
+    expect(mergePortal({ ...stored(), memories: saved ?? [] }, stored(), master).memories).toHaveLength(2);
+  });
+
   it("lets Ban Quản Trị review petitions and change status, but not roles, locks or the Gia chủ", () => {
     const sent: Portal = {
       ...withMembers([

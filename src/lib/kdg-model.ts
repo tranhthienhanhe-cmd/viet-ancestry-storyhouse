@@ -52,6 +52,7 @@ type Announcement = {
 export type LogEntry = { id: string; time: string; actor: string; action: string; detail: string };
 type Music = { title: string; artist: string; url: string };
 type Rule = { num: string; title: string; content: string };
+export type Memory = { id: string; title: string; date: string; image: string; note: string };
 export type Portal = {
   members: Member[];
   announcements: Announcement[];
@@ -60,6 +61,7 @@ export type Portal = {
   music: Music;
   extraRules: Rule[];
   rules?: Rule[];
+  memories?: Memory[];
 };
 type RosterRow = { rank: string; title: string; account: string };
 export type Content = {
@@ -71,6 +73,9 @@ export type Content = {
 };
 
 export const PENDING = "Chờ xét duyệt";
+const NEEDS_MORE = "Yêu cầu bổ sung";
+const CANCELLED = "Đã hủy";
+const OPEN_STATUSES = [PENDING, "Đang xem xét", NEEDS_MORE];
 export const MEMBER_PENDING = "Chờ phê duyệt";
 const ROLES = ["master", "bqt", "member"];
 
@@ -170,6 +175,20 @@ function toRule(v: unknown): Rule | null {
   return { num: str(v["num"], 40), title, content: str(v["content"], 4000) };
 }
 
+/** Pictures come only from the app's own uploads or an https address. */
+const pictureUrl = (v: unknown) => {
+  const url = str(v, 600);
+  return /^(\/api\/kdg-img\/[0-9a-f-]{36}\.(jpg|png|webp)|https:\/\/\S+)$/.test(url) ? url : "";
+};
+
+function toMemory(v: unknown): Memory | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 40);
+  const title = str(v["title"], 200);
+  if (!id || !title) return null;
+  return { id, title, date: str(v["date"], 20), image: pictureUrl(v["image"]), note: str(v["note"], 1000) };
+}
+
 export function toPortal(v: unknown): Portal {
   const r = isRec(v) ? v : {};
   const music = isRec(r["music"]) ? r["music"] : {};
@@ -185,6 +204,7 @@ export function toPortal(v: unknown): Portal {
     },
     extraRules: arr(r["extraRules"]).map(toRule).filter(notNull).slice(0, 100),
     ...(Array.isArray(r["rules"]) ? { rules: arr(r["rules"]).map(toRule).filter(notNull).slice(0, 100) } : {}),
+    ...(Array.isArray(r["memories"]) ? { memories: arr(r["memories"]).map(toMemory).filter(notNull).slice(0, 200) } : {}),
   };
 }
 
@@ -265,6 +285,14 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
         existing.reviewer = `${actor?.account} (${actor?.code})`;
         existing.reviewTime = time;
         existing.reviewNote = p.reviewNote;
+      } else if (!canManage(actor, "petitions") && actor && existing.memberCode === actor.code) {
+        // The sender may withdraw an open petition, or answer a request for more information.
+        if (OPEN_STATUSES.includes(existing.status) && p.status === CANCELLED) existing.status = CANCELLED;
+        else if (existing.status === NEEDS_MORE && p.status === PENDING) {
+          existing.extra = p.extra;
+          existing.attachment = p.attachment;
+          existing.status = PENDING;
+        }
       }
     } else if (newPetitions.length < (admin ? 50 : 3)) {
       newPetitions.push({ ...p, memberCode: actor?.code ?? "", memberName: actor?.account ?? p.memberName, status: PENDING, reviewer: "", reviewTime: "", reviewNote: "", effectApplied: false });
@@ -326,6 +354,7 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
       next.extraRules = incoming.extraRules;
       if (incoming.rules) next.rules = incoming.rules;
     }
+    if (canManage(actor, "edit") && incoming.memories) next.memories = incoming.memories;
   }
   return next;
 }

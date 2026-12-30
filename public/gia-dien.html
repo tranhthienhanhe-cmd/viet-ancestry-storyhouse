@@ -1157,6 +1157,7 @@ window.kdgApi = (() => {
     let currentView = 'home';
     let rosterSearch = '';
     let rosterFilter = 'all';
+    let rosterStatus = 'all';
 
     function escapeHtml(str) {
       return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1445,7 +1446,8 @@ window.kdgApi = (() => {
     // =========================================================================
     function renderRoster() {
       const q = rosterSearch.trim().toLowerCase();
-      const match = (m) => !q || [m.rank, m.title, m.account].some((v) => v.toLowerCase().includes(q));
+      const isBqt = (m) => m.role === 'master' || m.role === 'bqt';
+      const match = (m) => (!q || [m.rank, m.title, m.account, m.code || '', m.status || ''].some((v) => v.toLowerCase().includes(q))) && (rosterFilter !== 'admins' || isBqt(m)) && (rosterStatus === 'all' || m.status === rosterStatus);
       const total = GIA_DIEN.elders.length + GIA_DIEN.juniors.length;
       const card = (m) => {
         const photo = window.kdg?.photo(m.account), acc = escapeHtml(m.account), head = m.rank === 'Đại Gia';
@@ -1458,22 +1460,23 @@ window.kdgApi = (() => {
             <span class="mg-info">
               <span class="mg-rank">${escapeHtml(m.rank)}</span>
               <span class="mg-name">${escapeHtml(m.title)}</span>
-              <span class="mg-acc">${acc}</span>
+              <span class="mg-acc">${acc}${m.code ? ' · ' + escapeHtml(m.code) : ''}</span>
+              ${m.status && m.status !== 'Đang hoạt động' ? `<span class="mg-status">${escapeHtml(m.status)}</span>` : ''}
             </span>
             <span class="mg-slip font-han" aria-hidden="true">${han}</span>
           </button>
           ${window.kdg?.canEdit() ? `<button type="button" class="mg-edit" data-account="${acc}" onclick="kdg.pickPhoto(this.dataset.account)">Đổi ảnh</button>` : ''}
         </article>`;
       };
-      const groups = [['elders','長輩','Trưởng bối'],['juniors','晚輩','Hậu bối']].filter(([k]) => rosterFilter === 'all' || rosterFilter === k);
+      const groups = [['elders','長輩','Trưởng bối'],['juniors','晚輩','Hậu bối']].filter(([k]) => rosterFilter === 'all' || rosterFilter === 'admins' || rosterFilter === k);
       return `<div class="view-enter w-full px-6 sm:px-12 lg:px-16 py-12 space-y-10">
         <div class="fx-scroll space-y-2">
           <div class="font-han text-xs tracking-[0.28em] text-crimson">伍 · 家門名錄</div>
           <h1 class="font-serif text-3xl sm:text-4xl text-maroon">GIA MÔN DANH LỤC</h1>
         </div>
         <div class="mg-bar">
-          <div class="mg-tabs">${[['all','Tất cả',total],['elders','Trưởng bối',GIA_DIEN.elders.length],['juniors','Hậu bối',GIA_DIEN.juniors.length]].map(([k,t,n]) => `<button type="button" aria-pressed="${rosterFilter === k}" onclick="rosterFilter='${k}'; renderAll()">${t} <small>${n}</small></button>`).join('')}</div>
-          <input id="rosterSearchInput" type="text" aria-label="Tìm trong danh lục" value="${escapeHtml(rosterSearch)}" oninput="onRosterSearch(this.value)" placeholder="Tìm trong danh lục..." class="input-paper px-3 py-2 text-sm w-full sm:w-64" />
+          <div class="mg-tabs mg-tabs-4">${[['all','Tất cả',total],['admins','Gia chủ & Ban Quản Trị',[...GIA_DIEN.elders, ...GIA_DIEN.juniors].filter(isBqt).length],['elders','Trưởng bối',GIA_DIEN.elders.length],['juniors','Hậu bối',GIA_DIEN.juniors.length]].map(([k,t,n]) => `<button type="button" aria-pressed="${rosterFilter === k}" onclick="rosterFilter='${k}'; renderAll()">${t} <small>${n}</small></button>`).join('')}</div>
+          <div class="mg-find"><select aria-label="Lọc theo trạng thái" class="input-paper" onchange="rosterStatus=this.value; renderAll()">${[['all','Mọi trạng thái'],['Đang hoạt động','Đang hoạt động'],['Tạm nghỉ','Tạm nghỉ'],['Chờ tái hoạt động','Chờ tái hoạt động'],['Đã rời gia môn','Đã rời gia môn']].map(([v,l]) => `<option value="${v}" ${rosterStatus === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="rosterSearchInput" type="text" aria-label="Tìm trong danh lục" value="${escapeHtml(rosterSearch)}" oninput="onRosterSearch(this.value)" placeholder="Tìm tên, mã, danh xưng, vai vế..." class="input-paper px-3 py-2 text-sm w-full sm:w-64" /></div>
         </div>
         ${groups.map(([k,han,label]) => { const list = GIA_DIEN[k].filter(match); return `<section class="mg-group">
           <h2 class="mg-title"><span class="font-han">${han}</span> ${label}</h2>
@@ -2528,7 +2531,7 @@ if (hosted) (async () => {
   let state = loadState();
   const api = window.kdgApi;
   const cache = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} };
-  const shared = () => ({ members: state.members, announcements: state.announcements, petitions: state.petitions, auditLog: state.auditLog, music: state.music, extraRules: state.extraRules || [], ...(state.rules ? { rules: state.rules } : {}) });
+  const shared = () => ({ members: state.members, announcements: state.announcements, petitions: state.petitions, auditLog: state.auditLog, music: state.music, extraRules: state.extraRules || [], ...(state.rules ? { rules: state.rules } : {}), ...(state.memories ? { memories: state.memories } : {}) });
   const redrawPage = () => { if (typeof renderAll === 'function') renderAll(); renderEnhancedViews(); };
   const originalRules = JSON.parse(JSON.stringify(GIA_DIEN.rules));
   function applyExtraRules() {
@@ -2759,7 +2762,7 @@ if (hosted) (async () => {
       dateSubmitted: nowStr(),
       startDate: '',
       endDate: '',
-      reason: '[Khôi phục mật khẩu] ' + note,
+      reason: '[Khôi phục mật khẩu · ' + code + ' · ' + m.account + '] ' + note,
       extra: '',
       attachment: '',
       status: 'Chờ xét duyệt',
@@ -2880,7 +2883,7 @@ if (hosted) (async () => {
     if (!/^image\//.test(file.type)) { toast('Hãy chọn một tệp ảnh.'); return; }
     try {
       const bmp = await createImageBitmap(file);
-      const max = field === 'cover' ? 1400 : 600;
+      const max = field === 'avatar' ? 600 : 1400;
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bmp.width * k));
@@ -2890,7 +2893,7 @@ if (hosted) (async () => {
       const res = await window.kdgApi.upload(canvas.toDataURL('image/jpeg', 0.85));
       if (!res.ok) { toast(res.error || 'Không tải được ảnh.'); return; }
       setProfileImage(form, field, res.url);
-      toast('Đã tải ảnh. Bấm Lưu thay đổi để áp dụng.');
+      toast('Đã tải ảnh lên. Hãy bấm nút lưu hoặc gửi để áp dụng.');
     } catch (err) {
       toast('Không đọc được ảnh này. Hãy thử ảnh khác.');
     }
@@ -3046,7 +3049,7 @@ if (hosted) (async () => {
   function openAdmin(tab) {
     if (!isAdmin()) { toast('Khu vực này dành cho Gia chủ / Quản gia / Ban Quản Trị.'); return; }
     if (tab) state.adminTab = tab;
-    const tabs = [['overview','Tổng quan'], ['members','Nhân gia'], ['access','Phân quyền'], ['petitions','Xét duyệt'], ['announcements','Thông báo'], ['rules','Gia quy & Gia khúc'], ['content','Nội dung website'], ['backup','Sao lưu'], ['logs','Lịch sử']].filter(([k]) => k === 'overview' || k === 'access' && isMaster() || k === 'content' && allowed('edit') || k === 'rules' && (allowed('rules') || allowed('music')) || allowed(k));
+    const tabs = [['overview','Tổng quan'], ['members','Nhân gia'], ['access','Phân quyền'], ['petitions','Xét duyệt'], ['announcements','Thông báo'], ['rules','Gia quy & Gia khúc'], ['content','Nội dung website'], ['backup','Sao lưu'], ['logs','Lịch sử'], ['guide','Hướng dẫn']].filter(([k]) => k === 'overview' || k === 'guide' || k === 'access' && isMaster() || k === 'content' && allowed('edit') || k === 'rules' && (allowed('rules') || allowed('music')) || allowed(k));
     const t = tabs.some(([k]) => k === state.adminTab) ? state.adminTab : 'overview';
     const side = `<nav class="kdg-admin-nav" aria-label="Các mục quản trị">${tabs.map(([k, lbl]) => `<button type="button" aria-pressed="${t === k}" onclick="kdgPortal.openAdmin('${k}')">${esc(lbl)}</button>`).join('')}</nav>`;
     let body = '';
@@ -3061,6 +3064,23 @@ if (hosted) (async () => {
       body = `<section class="kdg-admin-card"><h3>Nội dung & hình ảnh website</h3><p>Chỉnh sửa Gia môn chí, Gia huấn, đề thi, chức vị và Gia sự trực tiếp trên trang. Đại sự ký được quản lý ở mục Sửa trang.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.close(); navigate('admin')">Mở Sửa trang</button></section>`;
     } else if (t === 'backup') {
       body = `<section class="kdg-admin-card"><h3>Sao lưu dữ liệu Gia môn</h3><p>Bản sao chứa hồ sơ, văn thư, thông báo, gia quy và nội dung website; không chứa mật khẩu hoặc phiên đăng nhập. Hãy cất riêng vì có thông tin nội bộ.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.exportBackup()">Tải bản sao lưu</button></section>${isMaster() ? '<section class="kdg-admin-card"><h3>Khôi phục nội dung website</h3><p>Khôi phục chữ, ảnh, Đại sự ký từ bản sao. Không ghi đè tài khoản, quyền hoặc văn thư. Các dữ liệu đó được quản lý ở từng mục để giữ lịch sử.</p><label class="kdg-admin-label">Tệp sao lưu JSON<input type="file" accept="application/json,.json" onchange="kdgPortal.restoreContent(event)" class="input-paper w-full p-2"></label></section>' : ''}`;
+    }
+
+    if (t === 'guide') {
+      const steps = [
+        ['Phê duyệt nhân gia mới', 'Mục Nhân gia → tìm tài khoản đang “Chờ phê duyệt” → đổi trạng thái sang “Đang hoạt động”. Trước đó tài khoản chưa vào được khu nội bộ.'],
+        ['Sửa hồ sơ, danh xưng, vai vế, chức vụ', 'Mục Nhân gia → Hồ sơ → sửa rồi bấm Lưu thay đổi. Nhân gia tự đổi được ảnh, tên hiển thị, tiểu sử; danh xưng, vai vế, chức vụ chỉ quản trị đổi.'],
+        ['Khóa, mở hoặc thu hồi tài khoản', 'Mục Nhân gia → Khóa/Mở khóa, hoặc đổi trạng thái sang Đình chỉ hoạt động, Đã rời gia môn, Đã bị thanh lọc. Tài khoản bị thu hồi sẽ bị đăng xuất.'],
+        ['Cấp lại mật khẩu', 'Khi có yêu cầu “Khôi phục mật khẩu” trong Xét duyệt: Gia chủ mở hồ sơ người đó → Đổi mật khẩu → báo mật khẩu mới cho họ qua kênh riêng.'],
+        ['Phân quyền Ban Quản Trị', 'Chỉ Gia chủ: mục Phân quyền → chọn Ban Quản Trị và đánh dấu từng quyền → Lưu quyền. Vai vế cổ phong không tự có quyền quản trị.'],
+        ['Xét duyệt văn thư', 'Mục Xét duyệt → đọc đơn → Phê duyệt, Từ chối hoặc Yêu cầu bổ sung, kèm ghi chú. Đơn đã duyệt tự đổi trạng thái nhân gia khi tới ngày hiệu lực.'],
+        ['Thông báo', 'Mục Thông báo → đăng, chỉnh sửa, ghim hoặc gỡ. Ba thông báo đứng đầu hiện ở trang chủ.'],
+        ['Gia quy và Gia khúc', 'Mục Gia quy & Gia khúc → tu đính từng điều, thêm điều mới, hoặc đổi bài nhạc bằng liên kết YouTube.'],
+        ['Nội dung, hình ảnh và kỷ niệm', 'Mục Nội dung website → Sửa trang để bấm thẳng vào chữ, ảnh cần đổi. Kỷ niệm chung được thêm ở cuối trang Gia môn lệ.'],
+        ['Sao lưu', 'Mục Sao lưu → tải tệp sao lưu định kỳ. Tệp không chứa mật khẩu. Khôi phục chỉ thay nội dung website.'],
+        ['Lịch sử', 'Mục Lịch sử ghi lại người thực hiện và thời gian của mọi thao tác quản trị.']
+      ].filter(([k]) => isMaster() || k !== 'Phân quyền Ban Quản Trị');
+      body = `<section class="kdg-admin-card"><h3>Hướng dẫn quản trị</h3><p>Các việc thường làm, không cần biết lập trình.</p></section>${steps.map(([h, d], i) => `<section class="kdg-admin-card"><h3>${i + 1}. ${esc(h)}</h3><p>${esc(d)}</p></section>`).join('')}`;
     }
 
     if (t === 'members') {
@@ -3287,7 +3307,36 @@ if (hosted) (async () => {
   }
 
   /* ---- 5. ENHANCE EXISTING VIEWS WITHOUT LOSING ANY CONTENT ---- */
-  function injectHomeEnhancements() {}
+  function injectHomeEnhancements() {
+    const main = document.getElementById('appMain');
+    if (!main || currentView !== 'home' || document.getElementById('kdgHomePortalStrip')) return;
+    const hero = main.querySelector('.view-enter > section');
+    if (!hero) return;
+    const u = currentUser();
+    const news = [...state.announcements].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)).slice(0, 3);
+    const mine = u ? state.petitions.filter((p) => p.memberCode === u.code && p.status !== 'Chờ xét duyệt' && p.status !== 'Đã hủy').slice(0, 3) : [];
+    const sec = document.createElement('section');
+    sec.id = 'kdgHomePortalStrip';
+    sec.className = 'kdg-home-strip';
+    sec.innerHTML = `
+      <div class="kdg-home-news surface-paper frame-gold">
+        <div class="kdg-home-kicker"><span class="font-han">公告</span> · Thông báo mới nhất</div>
+        ${news.map((a) => `<button type="button" class="kdg-home-item" onclick="kdgPortal.openAnnouncements()"><span class="kdg-badge kdg-badge-gold">${esc(a.category)}</span><strong>${esc(a.title)}</strong><small>${esc(a.date)}</small></button>`).join('') || '<p class="kdg-home-empty">Chưa có thông báo nào.</p>'}
+        ${mine.length ? `<div class="kdg-home-kicker kdg-home-kicker-2">Tin dành cho bạn</div>${mine.map((p) => `<button type="button" class="kdg-home-item" onclick="navigate('petitions')"><span class="${statusBadgeClass(p.status)}">${esc(p.status)}</span><strong>${esc(p.type)}</strong><small>${esc(p.reviewTime || p.dateSubmitted)}</small></button>`).join('')}` : ''}
+        <button type="button" class="kdg-home-more" onclick="kdgPortal.openAnnouncements()">Xem tất cả thông báo</button>
+      </div>
+      <div class="kdg-home-doors">
+        <button type="button" class="kdg-home-door surface-paper frame-gold" onclick="${u ? `kdgPortal.openProfile('${esc(u.code)}')` : `kdgPortal.openAuth('login')`}">
+          <span class="font-han kdg-home-door-han">個人檔案</span><strong>Hồ sơ cá nhân</strong>
+          <small>${u ? esc(u.code + ' · ' + u.account) + ' — xem và chỉnh sửa hồ sơ của bạn' : 'Đăng nhập để xem và chỉnh sửa hồ sơ của bạn'}</small>
+        </button>
+        <button type="button" class="kdg-home-door surface-paper frame-gold" onclick="navigate('roster')">
+          <span class="font-han kdg-home-door-han">家門</span><strong>Gia môn</strong>
+          <small>Nhân gia sách — ${state.members.length} vị, tra cứu theo tên, mã, vai vế</small>
+        </button>
+      </div>`;
+    hero.after(sec);
+  }
 
   function injectRosterEnhancements() {
   const main = document.getElementById('appMain');
@@ -3373,7 +3422,7 @@ if (hosted) (async () => {
         </div>
         <div>
           <label class="block font-bold text-maroon mb-1">Mã nhân gia (tự điền khi đăng nhập)</label>
-          <input name="memberCode" value="${esc(u ? u.code : '')}" placeholder="VD: QD-0003" class="input-paper w-full px-3 py-2 text-xs" />
+          <input name="memberCode" value="${esc(u ? u.code : '')}" ${u ? 'readonly' : ''} placeholder="${u ? '' : 'Đăng nhập để tự điền'}" class="input-paper w-full px-3 py-2 text-xs" />
         </div>
         <div>
           <label class="block font-bold text-maroon mb-1">Tên thành viên</label>
@@ -3392,14 +3441,35 @@ if (hosted) (async () => {
           <input name="endDate" type="date" class="input-paper w-full px-3 py-2 text-xs" />
         </div>
         <div class="sm:col-span-2">
-          <label class="block font-bold text-maroon mb-1">Lý do &amp; nội dung bổ sung</label>
-          <textarea name="reason" required rows="3" placeholder="Trình bày lý do rõ ràng..." class="input-paper w-full px-3 py-2 text-xs"></textarea>
+          <label class="block font-bold text-maroon mb-1" for="kdgPetReason">Lý do</label>
+          <textarea id="kdgPetReason" name="reason" required rows="3" placeholder="Trình bày lý do rõ ràng..." class="input-paper w-full px-3 py-2 text-xs"></textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block font-bold text-maroon mb-1" for="kdgPetExtra">Nội dung bổ sung (nếu có)</label>
+          <textarea id="kdgPetExtra" name="extra" rows="2" class="input-paper w-full px-3 py-2 text-xs"></textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <div class="font-bold text-maroon mb-1">Hình ảnh đính kèm (nếu cần)</div>
+          ${u ? `<div class="kdg-pf-pick"><img data-preview="attachment" class="kdg-pf-thumb kdg-pf-thumb-cover" src="" alt="Ảnh đính kèm đang chọn" hidden><input type="hidden" name="attachment" value="" /><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Chọn ảnh đính kèm" onchange="kdgPortal.pickProfileImage(this, 'attachment')"></label><button type="button" class="kdg-pf-clear" data-clear="attachment" onclick="kdgPortal.clearProfileImage(this, 'attachment')" hidden>Gỡ ảnh</button></div>` : '<p class="text-[11px] text-[#260808]/65">Đăng nhập để đính kèm hình ảnh và theo dõi đơn của bạn.</p>'}
         </div>
         <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
           <span class="text-[11px] text-[#260808]/65">Sau khi Gia chủ phê duyệt, trạng thái nhân gia sẽ tự động cập nhật theo loại đơn.</span>
           <button type="submit" class="btn-crimson px-6 py-2 text-xs font-bold">Gửi vào hàng xét duyệt</button>
         </div>
       </form>
+      ${u ? `<div class="pt-4 border-t hairline space-y-2" id="kdgMyPetitions">
+        <div class="text-xs font-bold text-maroon">Văn thư của tôi (${state.petitions.filter((p) => p.memberCode === u.code).length})</div>
+        ${state.petitions.filter((p) => p.memberCode === u.code).map((p) => `
+          <article class="kdg-mypet">
+            <div class="kdg-mypet-head"><div><strong class="text-maroon">${esc(p.id)}</strong> · ${esc(p.type)}<small>Gửi ${esc(p.dateSubmitted)}${p.startDate ? ' · Hiệu lực ' + esc(p.startDate) + (p.endDate ? ' → ' + esc(p.endDate) : '') : ''}</small></div><span class="${statusBadgeClass(p.status)}">${esc(p.status)}</span></div>
+            <p><b>Lý do:</b> ${esc(p.reason)}</p>
+            ${p.extra ? `<p><b>Bổ sung:</b> ${esc(p.extra)}</p>` : ''}
+            ${/^\/api\/kdg-img\//.test(p.attachment) ? `<p><a class="underline text-crimson" href="${esc(p.attachment)}" target="_blank" rel="noopener">Xem ảnh đính kèm</a></p>` : ''}
+            ${p.reviewer ? `<p class="kdg-mypet-review"><b>Xét duyệt:</b> ${esc(p.reviewer)} · ${esc(p.reviewTime)}${p.reviewNote ? ' — ' + esc(p.reviewNote) : ''}</p>` : ''}
+            ${p.status === 'Yêu cầu bổ sung' ? `<form onsubmit="kdgPortal.supplementPetition(event, '${esc(p.id)}')" class="space-y-2"><label class="block font-bold text-maroon" for="sup-${esc(p.id)}">Nội dung bổ sung</label><textarea id="sup-${esc(p.id)}" name="extra" required rows="2" class="input-paper w-full px-3 py-2 text-xs">${esc(p.extra)}</textarea><input type="hidden" name="attachment" value="${esc(p.attachment)}" /><div class="kdg-pf-pick"><img data-preview="attachment" class="kdg-pf-thumb kdg-pf-thumb-cover" src="" alt="Ảnh bổ sung đang chọn" hidden><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Chọn ảnh bổ sung" onchange="kdgPortal.pickProfileImage(this, 'attachment')"></label><button type="button" class="kdg-pf-clear" data-clear="attachment" onclick="kdgPortal.clearProfileImage(this, 'attachment')" hidden>Gỡ ảnh</button><button type="submit" class="btn-crimson px-4 py-1.5 text-xs font-bold">Gửi bổ sung</button></div></form>` : ''}
+            ${['Chờ xét duyệt', 'Đang xem xét', 'Yêu cầu bổ sung'].includes(p.status) ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.cancelPetition('${esc(p.id)}')">Hủy đơn ${esc(p.id)}</button>` : ''}
+          </article>`).join('') || '<div class="text-xs text-[#260808]/55">Bạn chưa gửi đơn nào.</div>'}
+      </div>` : ''}
       <div class="pt-4 border-t hairline space-y-2">
         <div class="text-xs font-bold text-maroon">Văn thư gần đây (${state.petitions.length})</div>
         ${state.petitions.slice(0, 8).map((p) => `
@@ -3426,8 +3496,8 @@ if (hosted) (async () => {
       startDate: String(fd.get('startDate') || ''),
       endDate: String(fd.get('endDate') || ''),
       reason: String(fd.get('reason')).trim(),
-      extra: '',
-      attachment: '',
+      extra: String(fd.get('extra') || '').trim(),
+      attachment: String(fd.get('attachment') || ''),
       status: 'Chờ xét duyệt',
       reviewer: '',
       reviewTime: '',
@@ -3438,6 +3508,71 @@ if (hosted) (async () => {
     save();
     toast(`Đã gửi ${p.id} tới Gia chủ / Ban Quản Trị.`);
     e.target.reset();
+    renderEnhancedViews();
+  }
+
+  function cancelPetition(id) {
+    const u = currentUser(); const p = state.petitions.find((x) => x.id === id);
+    if (!u || !p || p.memberCode !== u.code) return;
+    if (!confirm('Hủy đơn ' + id + '? Đơn đã hủy không thể gửi lại.')) return;
+    p.status = 'Đã hủy';
+    save(); toast('Đang hủy đơn ' + id + '...');
+    renderEnhancedViews();
+  }
+  function supplementPetition(e, id) {
+    e.preventDefault();
+    const u = currentUser(); const p = state.petitions.find((x) => x.id === id);
+    if (!u || !p || p.memberCode !== u.code) return;
+    const fd = new FormData(e.target);
+    p.extra = String(fd.get('extra') || '').trim();
+    p.attachment = String(fd.get('attachment') || '');
+    p.status = 'Chờ xét duyệt';
+    save(); toast('Đang gửi nội dung bổ sung...');
+    renderEnhancedViews();
+  }
+
+  /* ---- Kỷ niệm chung (家門留影) ---- */
+  function injectMemories() {
+    const main = document.getElementById('appMain');
+    if (!main || currentView !== 'events' || document.getElementById('kdgMemoriesBox')) return;
+    const wrap = main.querySelector('.view-enter');
+    if (!wrap) return;
+    const list = state.memories || [];
+    const canEdit = allowed('edit');
+    const sec = document.createElement('section');
+    sec.id = 'kdgMemoriesBox';
+    sec.className = 'surface-paper frame-gold p-6 sm:p-8 space-y-5';
+    sec.innerHTML = `
+      <div class="border-b hairline pb-3">
+        <div class="font-han text-xs tracking-[0.2em] text-crimson">家門留影 · KỶ NIỆM CHUNG</div>
+        <h2 class="text-2xl font-bold text-maroon">Hình ảnh &amp; kỷ niệm gia môn</h2>
+        <p class="text-sm text-[#260808]/75 mt-1">Nơi lưu giữ hình ảnh, chủ đề ảnh đại diện – ảnh bìa theo từng dịp và các dấu mốc của Khởi Doanh Gia.</p>
+      </div>
+      ${canEdit ? `<form onsubmit="kdgPortal.addMemory(event)" class="kdg-memory-form">
+        <label>Tên kỷ niệm<input name="title" required maxlength="200" class="input-paper w-full px-3 py-2 text-sm" /></label>
+        <label>Ngày<input name="date" type="date" class="input-paper w-full px-3 py-2 text-sm" /></label>
+        <label class="kdg-memory-wide">Ghi chú<textarea name="note" rows="2" maxlength="1000" class="input-paper w-full px-3 py-2 text-sm"></textarea></label>
+        <div class="kdg-memory-wide kdg-pf-pick"><img data-preview="image" class="kdg-pf-thumb kdg-pf-thumb-cover" src="" alt="Ảnh kỷ niệm đang chọn" hidden><input type="hidden" name="image" value="" /><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Chọn ảnh kỷ niệm" onchange="kdgPortal.pickProfileImage(this, 'image')"></label><button type="button" class="kdg-pf-clear" data-clear="image" onclick="kdgPortal.clearProfileImage(this, 'image')" hidden>Gỡ ảnh</button><button type="submit" class="btn-crimson px-5 py-2 text-xs font-bold">Lưu kỷ niệm</button></div>
+      </form>` : ''}
+      <div class="kdg-memory-grid">${list.map((m) => `<figure class="kdg-memory">
+        ${m.image ? `<img src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy">` : '<div class="kdg-memory-blank font-han" aria-hidden="true">啓</div>'}
+        <figcaption><strong>${esc(m.title)}</strong>${m.date ? `<small>${esc(m.date)}</small>` : ''}${m.note ? `<p>${esc(m.note)}</p>` : ''}${canEdit ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.removeMemory('${esc(m.id)}')">Gỡ kỷ niệm</button>` : ''}</figcaption>
+      </figure>`).join('') || `<p class="text-sm text-[#260808]/60">Chưa có kỷ niệm nào được lưu.${canEdit ? ' Hãy thêm kỷ niệm đầu tiên ở trên.' : ''}</p>`}</div>`;
+    wrap.appendChild(sec);
+  }
+  function addMemory(e) {
+    e.preventDefault();
+    if (!allowed('edit')) return;
+    const fd = new FormData(e.target);
+    const d = String(fd.get('date') || '');
+    state.memories = [{ id: 'mem-' + Date.now().toString(36), title: String(fd.get('title')).trim(), date: d ? d.split('-').reverse().join('.') : '', image: String(fd.get('image') || ''), note: String(fd.get('note') || '').trim() }, ...(state.memories || [])];
+    save(); toast('Đang lưu kỷ niệm...');
+    renderEnhancedViews();
+  }
+  function removeMemory(id) {
+    if (!allowed('edit') || !confirm('Gỡ kỷ niệm này khỏi trang Gia môn lệ?')) return;
+    state.memories = (state.memories || []).filter((m) => m.id !== id);
+    save(); toast('Đang gỡ kỷ niệm...');
     renderEnhancedViews();
   }
 
@@ -3472,7 +3607,7 @@ if (hosted) (async () => {
 
   function renderEnhancedViews() {
     syncHeaderUI();
-    ['kdgHomePortalStrip', 'kdgRosterPortalBox', 'kdgRuleAckBox', 'kdgPortalPetBox'].forEach((id) => {
+    ['kdgHomePortalStrip', 'kdgRosterPortalBox', 'kdgRuleAckBox', 'kdgPortalPetBox', 'kdgMemoriesBox'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
@@ -3480,6 +3615,7 @@ if (hosted) (async () => {
     injectRosterEnhancements();
     injectRulesAck();
     injectPetitionsEnhancement();
+    injectMemories();
   }
 
   // Hook into existing renderAll() safely
@@ -3505,7 +3641,7 @@ if (hosted) (async () => {
 
   window.kdgPortal = {
     sharedTrack: () => state.music?.url ? { title:state.music.title, url:state.music.url } : null,
-    rosterData: () => ({ elders: state.members.filter(m => m.group === 'elders').map(m => ({ rank:m.rank, title:m.title, account:m.account })), juniors: state.members.filter(m => m.group !== 'elders').map(m => ({ rank:m.rank, title:m.title, account:m.account })) }),
+    rosterData: () => ({ elders: state.members.filter(m => m.group === 'elders').map(m => ({ rank:m.rank, title:m.title, account:m.account, code:m.code, role:m.role, status:m.status })), juniors: state.members.filter(m => m.group !== 'elders').map(m => ({ rank:m.rank, title:m.title, account:m.account , code:m.code, role:m.role, status:m.status})) }),
     memberAvatar: (account) => state.members.find(m => m.account === account)?.avatar,
     openAuth,
     handleLogin,
@@ -3513,7 +3649,7 @@ if (hosted) (async () => {
     handleRecover,
     logout,
     openProfile,
-    saveProfile, pickProfileImage, clearProfileImage,
+    saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory,
     promptChangePw,
     openAnnouncements,
     addAnnouncement,
@@ -3802,6 +3938,54 @@ if (hosted) (async () => {
   .kdg-pf-pickbtn { display: inline-flex; align-items: center; padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 700; color: #350303; border: 1px solid rgba(53, 3, 3, 0.4); cursor: pointer; }
   .kdg-pf-pickbtn:hover, .kdg-pf-pickbtn:focus-within { border-color: #9C0312; color: #9C0312; }
   .kdg-pf-clear { font-size: 0.75rem; color: #9C0312; text-decoration: underline; }
+  #appMain .mg-tabs.mg-tabs-4 { grid-template-columns: repeat(4, 1fr); }
+  #appMain .mg-tabs.mg-tabs-4 button { font-size: 1rem; padding: 12px 6px; line-height: 1.25; }
+  .mg-find { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+  .mg-find select { padding: 0 10px; font-size: 1rem; border: 1px solid #350303; background: #F5F1DC; color: #350303; min-width: 0; }
+  .mg-status { display: inline-block; margin-top: 4px; font-size: 0.75rem; color: #9C0312; }
+  .kdg-home-strip { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; padding: 2rem 4rem; background: #F5F1DC; border-bottom: 1px solid rgba(53, 3, 3, 0.2); color: #350303; }
+  .kdg-home-news { padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .kdg-home-kicker { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #9C0312; }
+  .kdg-home-kicker-2 { margin-top: 0.75rem; }
+  .kdg-home-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid rgba(53, 3, 3, 0.15); text-align: left; }
+  .kdg-home-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kdg-home-item small { font-size: 0.75rem; opacity: 0.7; white-space: nowrap; }
+  .kdg-home-item:hover strong { color: #9C0312; }
+  .kdg-home-more { align-self: flex-start; margin-top: 0.4rem; font-size: 0.8rem; font-weight: 700; color: #9C0312; text-decoration: underline; }
+  .kdg-home-empty { font-size: 0.9rem; opacity: 0.7; }
+  .kdg-home-doors { display: grid; gap: 1.25rem; }
+  .kdg-home-door { display: flex; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 1.1rem 1.5rem; text-align: left; transition: border-color .2s; }
+  .kdg-home-door:hover { border-color: #9C0312 !important; }
+  .kdg-home-door-han { font-size: 0.8rem; letter-spacing: 0.25em; color: #9C0312; font-style: normal; }
+  .kdg-home-door strong { font-size: 1.35rem; }
+  .kdg-home-door small { font-size: 0.82rem; opacity: 0.75; }
+  .kdg-mypet { background: rgba(239, 234, 205, 0.7); border: 1px solid rgba(53, 3, 3, 0.2); padding: 0.75rem 0.9rem; font-size: 0.8rem; display: grid; gap: 0.4rem; }
+  .kdg-mypet-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+  .kdg-mypet-head small { display: block; opacity: 0.7; margin-top: 2px; }
+  .kdg-mypet-review { border-left: 2px solid #9C0312; padding-left: 0.6rem; }
+  .kdg-mypet > .kdg-pf-clear { justify-self: start; }
+  .kdg-memory-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.75rem; padding: 1rem; background: #EFEACD; border: 1px solid rgba(53, 3, 3, 0.2); font-size: 0.8rem; font-weight: 700; color: #350303; }
+  .kdg-memory-form label { display: grid; gap: 0.25rem; }
+  .kdg-memory-wide { grid-column: 1 / -1; }
+  .kdg-memory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+  .kdg-memory { border: 1px solid rgba(53, 3, 3, 0.28); background: #F5F1DC; }
+  .kdg-memory img, .kdg-memory-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: grid; place-items: center; background: #E6DDBF; color: rgba(53, 3, 3, 0.35); font-size: 2.5rem; }
+  .kdg-memory figcaption { padding: 0.7rem 0.85rem; display: grid; gap: 0.2rem; font-size: 0.85rem; color: #350303; }
+  .kdg-memory figcaption small { opacity: 0.7; }
+  .kdg-memory figcaption .kdg-pf-clear { justify-self: start; }
+  @media (max-width: 1023px) { .kdg-home-strip { grid-template-columns: 1fr; padding: 1.5rem 3rem; } .kdg-home-doors { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 639px) {
+    .kdg-home-strip { padding: 1.25rem 1.5rem; gap: 1rem; }
+    .kdg-home-news { padding: 1rem; }
+    .kdg-home-item { grid-template-columns: minmax(0, 1fr) auto; }
+    .kdg-home-item .kdg-badge, .kdg-home-item > span:first-child { grid-column: 1 / -1; justify-self: start; }
+    .kdg-home-door { padding: 0.9rem 1rem; }
+    .kdg-home-door strong { font-size: 1.1rem; }
+    #appMain .mg-tabs.mg-tabs-4 { grid-template-columns: repeat(2, 1fr); }
+    #appMain .mg-tabs.mg-tabs-4 button:nth-child(3) { border-left: 0; }
+    #appMain .mg-tabs.mg-tabs-4 button:nth-child(n+3) { border-top: 1px solid #350303; }
+    .kdg-memory-form { grid-template-columns: 1fr; }
+  }
   .kdg-pf-id { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
   .kdg-pf-rank { font-size: .9rem; color: #9C0312; }
   .kdg-pf-name { font-size: 1.6rem; line-height: 1.25; color: #350303; }
