@@ -1025,7 +1025,7 @@ window.kdgApi = (() => {
       <div class="space-y-0.5">
         <div class="font-han text-gold text-sm tracking-[0.2em]">啓盈家 · 燈火長明</div>
         <div class="text-[11px] text-ivory/75">Khởi Doanh Gia — Đăng Hỏa Trường Minh</div>
-        <div class="text-[11px] text-ivory/55">Khai lập — 09.04.2026 | Gia chủ — Chu Tự Khanh | Quản gia — Chu Tư Thu</div>
+        <div class="text-[11px] text-ivory/55"><span class="kdg-foot-first whitespace-nowrap">Khai lập — 09.04.2026</span><span class="kdg-foot-sep"> | </span><span class="whitespace-nowrap">Gia chủ — Chu Tự Khanh</span> | <span class="whitespace-nowrap">Quản gia — Chu Tư Thu</span></div>
       </div>
 
       <div class="text-center space-y-0.5 py-2 md:py-0 border-y md:border-y-0 md:border-x hairline-dark px-4">
@@ -2780,43 +2780,41 @@ if (hosted) (async () => {
     const u = currentUser();
     const isSelf = u && u.code === m.code;
     const canAdminEdit = isAdmin(u);
-    const hanInitial = (m.title || m.account || '啓').trim().charAt(0).toUpperCase();
+    const photo = m.avatar || (window.kdg && window.kdg.photo ? window.kdg.photo(m.account) : '');
+    const quote = m.quote || '一門同心，歲月長安。';
     const html = `
-      <div class="-m-5 sm:-m-7">
-        <div class="kdg-profile-cover">
-          ${m.cover ? `<img src="${esc(m.cover)}" alt="Ảnh bìa">` : ''}
-        </div>
-        <div class="px-5 sm:px-7 pb-6">
-          <div class="flex flex-wrap items-end justify-between gap-4 -mt-9 mb-5 relative z-10">
-            <div class="flex items-end gap-4">
-              <div class="kdg-avatar" style="width:76px;height:76px;font-size:28px;">
-                ${m.avatar ? `<img src="${esc(m.avatar)}" alt="${esc(m.account)}">` : esc(hanInitial)}
-              </div>
-              <div class="pb-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="kdg-badge kdg-badge-gold">${esc(m.code)}</span>
-                  <span class="${statusBadgeClass(m.status)}">${esc(m.status)}</span>
-                  ${m.locked ? '<span class="kdg-badge kdg-badge-pending">Đang khóa</span>' : ''}
-                </div>
-                <h3 class="text-2xl font-bold text-maroon mt-1">${esc(m.account)}</h3>
-                <div class="text-xs text-crimson font-bold">${esc(m.rank)} · Danh xưng: ${esc(m.title)} · ${esc(m.position)}</div>
+      <div class="kdg-pf">
+          ${m.cover ? `<div class="kdg-pf-cover"><img src="${esc(m.cover)}" alt="Ảnh bìa"></div>` : ''}
+          <div class="kdg-pf-head">
+            <div class="kdg-pf-photo">${photo ? `<img src="${esc(photo)}" alt="${esc(m.account)}">` : '<span class="font-han" aria-hidden="true">啓</span>'}</div>
+            <div class="kdg-pf-id">
+              <div class="kdg-pf-rank">${esc(m.rank)} · ${esc(m.position)}</div>
+              <h3 class="kdg-pf-name">${esc(m.title)}</h3>
+              <div class="kdg-pf-acc">${esc(m.account)}</div>
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                <span class="kdg-badge kdg-badge-gold">${esc(m.code)}</span>
+                <span class="${statusBadgeClass(m.status)}">${esc(m.status)}</span>
+                ${m.locked ? '<span class="kdg-badge kdg-badge-pending">Đang khóa</span>' : ''}
               </div>
             </div>
-            ${isSelf ? `<button type="button" onclick="kdgPortal.logout()" class="px-3 py-1.5 text-xs border border-maroon/30 text-maroon hover:bg-crimson hover:text-ivory transition">Đăng xuất</button>` : ''}
+            ${isSelf ? `<button type="button" onclick="kdgPortal.logout()" class="btn-outline-dark px-3 py-1.5 text-xs">Đăng xuất</button>` : ''}
           </div>
 
           <div class="grid sm:grid-cols-2 gap-4 text-sm">
-            <div class="bg-[#EFEACD] border hairline p-4 space-y-1.5">
-              <div class="text-[11px] uppercase tracking-wider text-crimson font-bold">Thông tin gia môn</div>
-              <div><strong>Mã nhân gia:</strong> ${esc(m.code)}</div>
-              <div><strong>Ngày nhập gia:</strong> ${esc(m.joinDate)}</div>
-              <div><strong>Tài khoản MXH:</strong> ${esc(m.social || 'Chưa cập nhật')}</div>
-              <div><strong>Gia quy:</strong> ${m.ruleAck ? 'Đã xác nhận nắm rõ' : 'Chưa xác nhận'}</div>
+            <div class="kdg-pf-box">
+              <div class="kdg-pf-label">Thông tin gia môn</div>
+              <div class="kdg-chi-facts">
+                <div><span>Mã nhân gia</span><strong>${esc(m.code)}</strong></div>
+                <div><span>Ngày nhập gia</span><strong>${esc(m.joinDate)}</strong></div>
+                <div><span>Tài khoản MXH</span><strong>${esc(m.social || 'Chưa cập nhật')}</strong></div>
+                <div><span>Gia quy</span><strong>${m.ruleAck ? 'Đã xác nhận' : 'Chưa xác nhận'}</strong></div>
+              </div>
             </div>
-            <div class="bg-[#EFEACD] border hairline p-4 space-y-1.5">
-              <div class="text-[11px] uppercase tracking-wider text-crimson font-bold">Châm ngôn / Câu thơ</div>
-              <p class="kdg-poem-vi text-base text-maroon">“${esc(m.quote || '一門同心，歲月長安。')}”</p>
-              <p class="text-xs text-[#260808]/80 pt-1">${esc(m.bio || 'Chưa có tiểu sử.')}</p>
+            <div class="kdg-pf-box">
+              <div class="kdg-pf-label">Châm ngôn / Câu thơ</div>
+              <p class="kdg-pf-quote ${/[\u3400-\u9fff]/.test(quote) ? 'font-han' : 'kdg-poem-vi'}">${esc(quote)}</p>
+              <span class="kdg-chi-rule" aria-hidden="true"></span>
+              <p class="kdg-pf-bio">${esc(m.bio || 'Chưa có tiểu sử.')}</p>
             </div>
           </div>
 
@@ -2849,7 +2847,6 @@ if (hosted) (async () => {
               </div>
             </form>
           ` : ''}
-        </div>
       </div>
     `;
     openModalShell('個人檔案 · HỒ SƠ CÁ NHÂN', `${m.code} — ${m.account}`, html);
@@ -3200,7 +3197,7 @@ if (hosted) (async () => {
 
   function injectRosterEnhancements() {
   const main = document.getElementById('appMain');
-  if (!main || currentView !== 'roster' || document.getElementById('kdgRosterPortalBox')) return;
+  if (!main || currentView !== 'roster' || !isAdmin() || document.getElementById('kdgRosterPortalBox')) return;
   const wrap = main.querySelector('.view-enter');
   if (!wrap) return;
   const role = state.rosterRoleFilter || 'all', st = state.rosterStatusFilter || 'all';
@@ -3673,6 +3670,60 @@ if (hosted) (async () => {
     #appMain .slips .slip { min-height: 196px; padding: 14px 3px 16px; gap: 8px; }
     #appMain .slip b { font-size: 18px; }
     #appMain .slip .words { font-size: 12.5px; }
+  }
+  /* Chân trang: dưới 1024px gom thành một khối giữa, chừa chỗ cho nút gia khúc */
+  @media (min-width: 1024px) { body footer.hero-scope > div { padding-right: 14rem; } }
+  @media (max-width: 1023px) {
+    body footer.hero-scope > div { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 14px 16px 3.5rem; text-align: center; }
+    body footer.hero-scope > div > div { display: contents; }
+    body footer.hero-scope > div > div > * { margin: 0; text-align: center; text-wrap: balance; }
+    body footer.hero-scope > div > div:nth-child(1) > div:nth-child(1) { order: 0; }
+    body footer.hero-scope > div > div:nth-child(2) > p { order: 1; }
+    body footer.hero-scope > div > div:nth-child(3) > p { order: 2; }
+    body footer.hero-scope > div > div:nth-child(1) > div:nth-child(3) { order: 3; margin-top: 6px; padding-top: 8px; width: 100%; border-top: 1px solid rgba(248, 215, 148, 0.2); }
+    body footer.hero-scope > div > div:nth-child(1) > div:nth-child(2),
+    body footer.hero-scope > div > div:nth-child(2) > p:nth-child(3),
+    body footer.hero-scope > div > div:nth-child(3) > p:nth-child(n+2) { display: none; }
+  }
+</style>
+<style id="kdg-profile">
+  /* Hộp thoại và hồ sơ: cùng nền giấy, chữ nâu đỏ, viền mảnh như các trang */
+  .kdg-modal-panel, #modalBox { border: 1px solid #350303 !important; outline: 0 !important; }
+  .kdg-modal-header { background: #F5F1DC; color: #350303; border-bottom: 1px solid rgba(53, 3, 3, 0.2); }
+  body #kdgPortalKicker { color: #9C0312; }
+  body #kdgPortalTitle { color: #350303; overflow-wrap: anywhere; }
+  .kdg-modal-close { border-color: rgba(53, 3, 3, 0.35); color: #350303; }
+  .kdg-modal-close:hover { background: #9C0312; border-color: #9C0312; color: #EFEACD; }
+  .kdg-pf { display: grid; gap: 1.25rem; }
+  .kdg-pf-cover { height: 120px; border: 1px solid rgba(53, 3, 3, 0.28); overflow: hidden; }
+  .kdg-pf-cover img { width: 100%; height: 100%; object-fit: cover; }
+  .kdg-pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .kdg-pf-photo { flex: none; display: grid; place-items: center; width: 84px; height: 110px; margin: 5px; border-radius: 50%; overflow: hidden; background: #E6DDBF; border: 1px solid #8b5a2b; outline: 1px solid #8b5a2b; outline-offset: 4px; font-size: 2rem; color: rgba(53, 3, 3, 0.35); }
+  .kdg-pf-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .kdg-pf-id { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  .kdg-pf-rank { font-size: .9rem; color: #9C0312; }
+  .kdg-pf-name { font-size: 1.6rem; line-height: 1.25; color: #350303; }
+  .kdg-pf-acc { font-size: .95rem; color: rgba(38, 8, 8, 0.7); }
+  .kdg-pf-box { padding: .9rem 1rem; background: #EFEACD; border: 1px solid rgba(53, 3, 3, 0.18); }
+  .kdg-pf-label { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #9C0312; }
+  .kdg-pf-box .kdg-chi-facts { padding: 0; font-size: .92rem; }
+  .kdg-pf-box .kdg-chi-facts > div { padding: .5rem 0; }
+  .kdg-pf-box .kdg-chi-facts strong { text-align: right; overflow-wrap: anywhere; }
+  .kdg-pf-quote { margin-top: .6rem; text-align: center; font-size: 1.05rem; color: #350303; }
+  .kdg-pf-box .kdg-chi-rule { margin: .7rem auto; }
+  .kdg-pf-bio { text-align: center; font-size: .88rem; line-height: 1.55; color: rgba(38, 8, 8, 0.8); }
+  .kdg-modal-panel :is(.btn-crimson, .btn-outline-dark, .btn-outline-light) { outline: 0; }
+  @media (max-width: 639px) {
+    footer .kdg-foot-first { display: block; }
+    footer .kdg-foot-sep { display: none; }
+    .kdg-modal-backdrop { padding: 10px; }
+    .kdg-modal-header { padding: 10px 14px; }
+    .kdg-pf { gap: 1rem; }
+    .kdg-pf-head { gap: .9rem; }
+    .kdg-pf-photo { width: 64px; height: 84px; font-size: 1.5rem; }
+    .kdg-pf-id { flex-basis: 9rem; }
+    .kdg-pf-name { font-size: 1.3rem; }
+    .kdg-pf-cover { height: 90px; }
   }
 </style>
 </body>
