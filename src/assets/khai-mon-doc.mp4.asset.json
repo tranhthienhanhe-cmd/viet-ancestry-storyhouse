@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "asset_id": "ef30373e-1f84-4942-b8f6-b769478fa256",
-  "project_id": "8398c1be-8068-4fdd-822b-3b53344fa401",
-  "url": "/__l5e/assets-v1/ef30373e-1f84-4942-b8f6-b769478fa256/khai-mon-doc.mp4",
-  "r2_key": "a/v1/8398c1be-8068-4fdd-822b-3b53344fa401/ef30373e-1f84-4942-b8f6-b769478fa256/khai-mon-doc.mp4",
-  "original_filename": "khai-mon-doc.mp4",
-  "size": 2069758,
   "content_type": "video/mp4",
-  "created_at": "2026-12-30T07:34:28Z"
+  "created_at": "2026-12-30T07:34:28Z",
+  "original_filename": "khai-mon-doc.mp4",
+  "project_id": "ea9be6b0-3708-418b-99d4-5a12406f840c",
+  "r2_key": "a/v1/ea9be6b0-3708-418b-99d4-5a12406f840c/ef30373e-1f84-4942-b8f6-b769478fa256/khai-mon-doc.mp4",
+  "size": 2069758,
+  "url": "/__l5e/assets-v1/ef30373e-1f84-4942-b8f6-b769478fa256/khai-mon-doc.mp4",
+  "version": 1
 }
