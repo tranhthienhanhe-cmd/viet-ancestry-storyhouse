@@ -16,10 +16,14 @@
 - [x] Mọi tài khoản tự đổi ảnh và thông tin của mình; quản trị viên đổi được cho người khác
 
 Theo tài liệu yêu cầu website (bản đọc 30.12):
-- [ ] Trang chủ: thông báo mới nhất, hai lối vào Hồ sơ cá nhân và Gia môn, tin liên quan đến bản thân
-- [ ] Nhân gia sách: lọc theo Gia chủ/Ban Quản Trị/Trưởng bối/Hậu bối/trạng thái, tìm theo tên–mã–danh xưng–vai vế, bấm thẻ mở hồ sơ
-- [ ] Văn thư: nội dung bổ sung, ảnh đính kèm, theo dõi đơn của mình, hủy đơn, bổ sung khi được yêu cầu
-- [ ] Khôi phục mật khẩu: yêu cầu ghi rõ mã nhân gia cho Gia chủ
-- [ ] Gia môn lệ: lưu giữ hình ảnh và kỷ niệm chung
-- [ ] Hướng dẫn sử dụng trong trang quản trị
-- [ ] Gia khúc: quản trị viên dán link YouTube, chỉ phát tiếng (không hiện video), phát liên tục khi chuyển trang và tự lặp lại
+- [x] Trang chủ: thông báo mới nhất, hai lối vào Hồ sơ cá nhân và Gia môn, tin liên quan đến bản thân
+- [x] Nhân gia sách: lọc theo Gia chủ/Ban Quản Trị/Trưởng bối/Hậu bối/trạng thái, tìm theo tên–mã–danh xưng–vai vế, bấm thẻ mở hồ sơ
+- [x] Văn thư: nội dung bổ sung, ảnh đính kèm, theo dõi đơn của mình, hủy đơn, bổ sung khi được yêu cầu
+- [x] Khôi phục mật khẩu: yêu cầu ghi rõ mã nhân gia cho Gia chủ
+- [x] Gia môn lệ: lưu giữ hình ảnh và kỷ niệm chung
+- [x] Hướng dẫn sử dụng trong trang quản trị
+- [x] Gia khúc: quản trị viên dán link YouTube, chỉ phát tiếng (không hiện video), phát liên tục khi chuyển trang và tự lặp lại
+
+Chưa làm (tài liệu ghi là tùy chọn hoặc cần người dùng quyết định):
+- [ ] Danh sách nhạc riêng cho gia niên, khánh lễ — chờ người dùng muốn thêm
+- [ ] Tông nền đen – chữ vàng kim trong tài liệu khác với thiết kế đỏ son nền giấy đang dùng — giữ thiết kế hiện tại cho tới khi người dùng yêu cầu đổi
