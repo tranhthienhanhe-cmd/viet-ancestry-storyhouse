@@ -51,7 +51,7 @@ describe("Gia môn permissions and effective dates", () => {
   });
   it("blocks pending, revoked and locked accounts but allows leave", () => {
     const m = portal().members[1]; if (!m) throw new Error("Missing test member");
-    for (const status of ["Chờ phê duyệt", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"]) expect(maySignIn({ ...m, status })).toBe(false);
+    for (const status of ["Chờ phê duyệt", "Đã từ chối", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"]) expect(maySignIn({ ...m, status })).toBe(false);
     expect(maySignIn({ ...m, status: "Tạm nghỉ" })).toBe(true);
     expect(maySignIn({ ...m, locked: true })).toBe(false);
   });

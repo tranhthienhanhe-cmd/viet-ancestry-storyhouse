@@ -10,12 +10,48 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChucViRouteImport } from './routes/chuc-vi'
+import { Route as DanhLucRouteImport } from './routes/danh-luc'
+import { Route as GiaDienDothtmlRouteImport } from './routes/gia-dien[.]html'
+import { Route as GiaMonLeRouteImport } from './routes/gia-mon-le'
+import { Route as GiaQuyRouteImport } from './routes/gia-quy'
+import { Route as VanThuRouteImport } from './routes/van-thu'
 import { Route as ApiKdgRouteImport } from './routes/api/kdg'
 import { Route as ApiKdgImgNameRouteImport } from './routes/api/kdg-img.$name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChucViRoute = ChucViRouteImport.update({
+  id: '/chuc-vi',
+  path: '/chuc-vi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DanhLucRoute = DanhLucRouteImport.update({
+  id: '/danh-luc',
+  path: '/danh-luc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiaDienDothtmlRoute = GiaDienDothtmlRouteImport.update({
+  id: '/gia-dien.html',
+  path: '/gia-dien.html',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiaMonLeRoute = GiaMonLeRouteImport.update({
+  id: '/gia-mon-le',
+  path: '/gia-mon-le',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiaQuyRoute = GiaQuyRouteImport.update({
+  id: '/gia-quy',
+  path: '/gia-quy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VanThuRoute = VanThuRouteImport.update({
+  id: '/van-thu',
+  path: '/van-thu',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiKdgRoute = ApiKdgRouteImport.update({
@@ -31,30 +67,82 @@ const ApiKdgImgNameRoute = ApiKdgImgNameRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/chuc-vi': typeof ChucViRoute
+  '/danh-luc': typeof DanhLucRoute
+  '/gia-dien.html': typeof GiaDienDothtmlRoute
+  '/gia-mon-le': typeof GiaMonLeRoute
+  '/gia-quy': typeof GiaQuyRoute
+  '/van-thu': typeof VanThuRoute
   '/api/kdg': typeof ApiKdgRoute
   '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/chuc-vi': typeof ChucViRoute
+  '/danh-luc': typeof DanhLucRoute
+  '/gia-dien.html': typeof GiaDienDothtmlRoute
+  '/gia-mon-le': typeof GiaMonLeRoute
+  '/gia-quy': typeof GiaQuyRoute
+  '/van-thu': typeof VanThuRoute
   '/api/kdg': typeof ApiKdgRoute
   '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/chuc-vi': typeof ChucViRoute
+  '/danh-luc': typeof DanhLucRoute
+  '/gia-dien.html': typeof GiaDienDothtmlRoute
+  '/gia-mon-le': typeof GiaMonLeRoute
+  '/gia-quy': typeof GiaQuyRoute
+  '/van-thu': typeof VanThuRoute
   '/api/kdg': typeof ApiKdgRoute
   '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/kdg' | '/api/kdg-img/$name'
+  fullPaths:
+    | '/'
+    | '/chuc-vi'
+    | '/danh-luc'
+    | '/gia-dien.html'
+    | '/gia-mon-le'
+    | '/gia-quy'
+    | '/van-thu'
+    | '/api/kdg'
+    | '/api/kdg-img/$name'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/kdg' | '/api/kdg-img/$name'
-  id: '__root__' | '/' | '/api/kdg' | '/api/kdg-img/$name'
+  to:
+    | '/'
+    | '/chuc-vi'
+    | '/danh-luc'
+    | '/gia-dien.html'
+    | '/gia-mon-le'
+    | '/gia-quy'
+    | '/van-thu'
+    | '/api/kdg'
+    | '/api/kdg-img/$name'
+  id:
+    | '__root__'
+    | '/'
+    | '/chuc-vi'
+    | '/danh-luc'
+    | '/gia-dien.html'
+    | '/gia-mon-le'
+    | '/gia-quy'
+    | '/van-thu'
+    | '/api/kdg'
+    | '/api/kdg-img/$name'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChucViRoute: typeof ChucViRoute
+  DanhLucRoute: typeof DanhLucRoute
+  GiaDienDothtmlRoute: typeof GiaDienDothtmlRoute
+  GiaMonLeRoute: typeof GiaMonLeRoute
+  GiaQuyRoute: typeof GiaQuyRoute
+  VanThuRoute: typeof VanThuRoute
   ApiKdgRoute: typeof ApiKdgRoute
   ApiKdgImgNameRoute: typeof ApiKdgImgNameRoute
 }
@@ -66,6 +154,48 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chuc-vi': {
+      id: '/chuc-vi'
+      path: '/chuc-vi'
+      fullPath: '/chuc-vi'
+      preLoaderRoute: typeof ChucViRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/danh-luc': {
+      id: '/danh-luc'
+      path: '/danh-luc'
+      fullPath: '/danh-luc'
+      preLoaderRoute: typeof DanhLucRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gia-dien.html': {
+      id: '/gia-dien.html'
+      path: '/gia-dien.html'
+      fullPath: '/gia-dien.html'
+      preLoaderRoute: typeof GiaDienDothtmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gia-mon-le': {
+      id: '/gia-mon-le'
+      path: '/gia-mon-le'
+      fullPath: '/gia-mon-le'
+      preLoaderRoute: typeof GiaMonLeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gia-quy': {
+      id: '/gia-quy'
+      path: '/gia-quy'
+      fullPath: '/gia-quy'
+      preLoaderRoute: typeof GiaQuyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/van-thu': {
+      id: '/van-thu'
+      path: '/van-thu'
+      fullPath: '/van-thu'
+      preLoaderRoute: typeof VanThuRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/kdg': {
@@ -87,6 +217,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ChucViRoute: ChucViRoute,
+  DanhLucRoute: DanhLucRoute,
+  GiaDienDothtmlRoute: GiaDienDothtmlRoute,
+  GiaMonLeRoute: GiaMonLeRoute,
+  GiaQuyRoute: GiaQuyRoute,
+  VanThuRoute: VanThuRoute,
   ApiKdgRoute: ApiKdgRoute,
   ApiKdgImgNameRoute: ApiKdgImgNameRoute,
 }

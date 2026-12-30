@@ -294,7 +294,9 @@ export async function kdgAction(body: Rec, address = "unknown"): Promise<Rec> {
         return { ok: false, error: "Mật khẩu chưa chính xác." };
       }
       if (member.status === MEMBER_PENDING && member.role === "member")
-        return { ok: false, error: `Tài khoản ${member.code} đang chờ Gia chủ phê duyệt.` };
+        return { ok: false, error: `Tài khoản ${member.code} đang chờ quản trị viên duyệt.` };
+      if (member.status === "Đã từ chối")
+        return { ok: false, error: "Đăng ký của tài khoản này chưa được chấp thuận. Vui lòng liên hệ quản trị viên." };
       if (!maySignIn(member)) return { ok: false, error: "Tài khoản đã bị thu hồi quyền truy cập. Vui lòng liên hệ Gia chủ." };
       // The shared starting password only opens the door once: the member must replace it to get in.
       if (matched === "initial") {

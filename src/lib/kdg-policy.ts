@@ -10,7 +10,7 @@ export function findLoginMember(members: Member[], input: string): Member | unde
 }
 
 export function maySignIn(member: Member): boolean {
-  return !member.locked && !["Chờ phê duyệt", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"].includes(member.status);
+  return !member.locked && !["Chờ phê duyệt", "Đã từ chối", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"].includes(member.status);
 }
 
 /** Every signed-in account may upload a picture for a profile; visitors may not. */
