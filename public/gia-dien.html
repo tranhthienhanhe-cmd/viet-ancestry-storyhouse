@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KHỞI DOANH GIA ĐIỂN — 啓盈家 · 家典</title>
   <meta name="description" content="Gia điển của Khởi Doanh Gia theo phong cách cổ phong: chức vị, danh lục thành viên, gia quy, đại sự ký, văn thư và thông báo." />
@@ -10,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&family=Noto+Serif+TC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -854,10 +855,13 @@ window.kdgApi = (() => {
     idle: () => pending === 0,
     load: () => call('load'),
     backup: () => call('backup'),
-    login: (id, pw) => call('login', () => ({ id, pw })).then((res) => { if (res.ok && res.token) setToken(res.token); return res; }),
+    login: (id, pw, newPw) => call('login', () => ({ id, pw, newPw })).then((res) => { if (res.ok && res.token) setToken(res.token); return res; }),
     logout: () => call('logout').then((res) => { setToken(null); return res; }, () => setToken(null)),
     register: (data) => call('register', () => data),
     changePw: (code, pw) => call('changePw', () => ({ code, pw })),
+    security: () => call('security'),
+    endSessions: (code) => call('endSessions', () => ({ code })),
+    unblock: (code) => call('unblock', () => ({ code })),
     savePortal: (snapshot) => call('savePortal', () => ({ state: JSON.parse(snapshot), pv })),
     saveContent: (content) => call('saveContent', () => ({ content, cv })),
     upload: (dataUrl) => call('upload', () => ({ dataUrl })),
@@ -2708,7 +2712,7 @@ if (hosted) (async () => {
           </div>
           <div>
             <label class="block text-xs text-maroon font-bold mb-1">Mật khẩu cá nhân</label>
-            <input id="kdgRegPw" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" class="input-paper w-full px-3 py-2 text-sm" />
+            <input id="kdgRegPw" type="password" required minlength="8" placeholder="Ít nhất 8 ký tự" class="input-paper w-full px-3 py-2 text-sm" />
           </div>
           <label class="flex items-start gap-2 text-xs text-[#260808]/85 cursor-pointer pt-1">
             <input id="kdgRegAck" type="checkbox" required class="mt-0.5" />
@@ -2741,6 +2745,13 @@ if (hosted) (async () => {
     const pw = document.getElementById('kdgLoginPw').value;
     let res;
     try { res = await api.login(id, pw); } catch (x) { toast('Chưa kết nối được máy chủ, xin thử lại.'); return; }
+    // Mật khẩu ban đầu chỉ dùng được một lần: phải đặt mật khẩu riêng mới vào được.
+    while (res.needNewPw) {
+      const np = await ask('Đây là mật khẩu ban đầu. Đặt mật khẩu riêng của bạn (ít nhất 8 ký tự):', '', 'password');
+      if (np === null) { toast('Cần đặt mật khẩu riêng để đăng nhập.'); return; }
+      if (np.length < 8 || np === pw) { toast('Mật khẩu mới phải từ 8 ký tự trở lên và khác mật khẩu ban đầu.'); continue; }
+      try { res = await api.login(id, pw, np); } catch (x) { toast('Chưa kết nối được máy chủ, xin thử lại.'); return; }
+    }
     if (!res.ok) { toast(res.error || 'Đăng nhập chưa thành công.'); return; }
     applyServer(res);
     const m = currentUser();
@@ -2966,9 +2977,33 @@ if (hosted) (async () => {
     });
   }
 
+  async function loadSecurity() {
+    let res;
+    try { res = await api.security(); } catch (x) { res = {}; }
+    if (!res.ok) { toast(res.error || 'Chưa tải được tình trạng bảo mật.'); return; }
+    state.securityReport = res.accounts;
+    if (state.adminTab === 'security' && document.querySelector('.kdg-admin-layout')) { state.securityFresh = true; openAdmin('security'); }
+  }
+
+  async function securityAct(action, code) {
+    let res;
+    try { res = await (action === 'endSessions' ? api.endSessions(code) : api.unblock(code)); } catch (x) { res = {}; }
+    if (!res.ok) { toast(res.error || 'Chưa thực hiện được.'); return; }
+    const own = action === 'endSessions' && currentUser()?.code === code;
+    applyServer(res);
+    toast(action === 'endSessions' ? `Đã đăng xuất ${code} khỏi mọi thiết bị.` : `Đã gỡ tạm khóa đăng nhập cho ${code}.`);
+    if (own) { state.sessionCode = null; syncHeaderUI(); closeModalShell(); redrawPage(); return; }
+    openAdmin('security');
+  }
+
+  async function securityPw(code) {
+    await promptChangePw(code);
+    if (currentUser() && state.adminTab === 'security') openAdmin('security');
+  }
+
   async function promptChangePw(code) {
-    const np = await ask('Nhập mật khẩu mới (ít nhất 6 ký tự):', '', 'password');
-    if (!np || np.length < 6) { if (np !== null) toast('Mật khẩu phải từ 6 ký tự trở lên.'); return; }
+    const np = await ask('Nhập mật khẩu mới (ít nhất 8 ký tự):', '', 'password');
+    if (!np || np.length < 8) { if (np !== null) toast('Mật khẩu phải từ 8 ký tự trở lên.'); return; }
     let res;
     try { res = await api.changePw(code, np); } catch (x) { res = {}; }
     if (!res.ok) { toast(res.error || 'Chưa đổi được mật khẩu.'); return; }
@@ -3067,7 +3102,7 @@ if (hosted) (async () => {
   function openAdmin(tab) {
     if (!isAdmin()) { toast('Khu vực này dành cho Gia chủ / Quản gia / Ban Quản Trị.'); return; }
     if (tab) state.adminTab = tab;
-    const tabs = [['overview','Tổng quan'], ['members','Nhân gia'], ['access','Phân quyền'], ['petitions','Xét duyệt'], ['announcements','Thông báo'], ['rules','Gia quy & Gia khúc'], ['content','Nội dung website'], ['backup','Sao lưu'], ['logs','Lịch sử'], ['guide','Hướng dẫn']].filter(([k]) => k === 'overview' || k === 'guide' || k === 'access' && isMaster() || k === 'content' && allowed('edit') || k === 'rules' && (allowed('rules') || allowed('music')) || allowed(k));
+    const tabs = [['overview','Tổng quan'], ['members','Nhân gia'], ['access','Phân quyền'], ['petitions','Xét duyệt'], ['announcements','Thông báo'], ['rules','Gia quy & Gia khúc'], ['content','Nội dung website'], ['backup','Sao lưu'], ['security','Bảo mật'], ['logs','Lịch sử'], ['guide','Hướng dẫn']].filter(([k]) => k === 'overview' || k === 'guide' || (k === 'access' || k === 'security') && isMaster() || k === 'content' && allowed('edit') || k === 'rules' && (allowed('rules') || allowed('music')) || allowed(k));
     const t = tabs.some(([k]) => k === state.adminTab) ? state.adminTab : 'overview';
     const side = `<nav class="kdg-admin-nav" aria-label="Các mục quản trị">${tabs.map(([k, lbl]) => `<button type="button" aria-pressed="${t === k}" onclick="kdgPortal.openAdmin('${k}')">${esc(lbl)}</button>`).join('')}</nav>`;
     let body = '';
@@ -3084,6 +3119,26 @@ if (hosted) (async () => {
       body = `<section class="kdg-admin-card"><h3>Sao lưu dữ liệu Gia môn</h3><p>Bản sao chứa hồ sơ, văn thư, thông báo, gia quy và nội dung website; không chứa mật khẩu hoặc phiên đăng nhập. Hãy cất riêng vì có thông tin nội bộ.</p><button class="btn-crimson px-4 py-2 text-xs" onclick="kdgPortal.exportBackup()">Tải bản sao lưu</button></section>${isMaster() ? '<section class="kdg-admin-card"><h3>Khôi phục nội dung website</h3><p>Khôi phục chữ, ảnh, Đại sự ký từ bản sao. Không ghi đè tài khoản, quyền hoặc văn thư. Các dữ liệu đó được quản lý ở từng mục để giữ lịch sử.</p><label class="kdg-admin-label">Tệp sao lưu JSON<input type="file" accept="application/json,.json" onchange="kdgPortal.restoreContent(event)" class="input-paper w-full p-2"></label></section>' : ''}`;
     }
 
+    if (t === 'security') {
+      const rep = state.securityReport;
+      if (!state.securityFresh) loadSecurity();
+      state.securityFresh = false;
+      const row = (m) => {
+        const a = rep ? rep.find((x) => x.code === m.code) : null;
+        if (!a) return '';
+        return `<tr><td class="whitespace-nowrap font-bold text-xs">${esc(m.code)}</td><td class="text-xs">${esc(m.account)}</td><td class="text-xs">${a.ownPassword ? 'Đã đặt riêng' : '<strong class="text-crimson">Còn mật khẩu ban đầu</strong>'}</td><td class="text-xs">${a.devices ? a.devices + ' thiết bị' : 'Không'}${a.paused ? ' · <strong class="text-crimson">Đang tạm khóa</strong>' : ''}</td><td><div class="flex flex-wrap gap-1.5 justify-end"><button type="button" class="btn-outline-dark px-2.5 py-1 text-[11px]" onclick="kdgPortal.securityPw('${esc(m.code)}')">Đặt mật khẩu</button>${a.devices ? `<button type="button" class="btn-outline-dark px-2.5 py-1 text-[11px]" onclick="kdgPortal.securityAct('endSessions','${esc(m.code)}')">Đăng xuất thiết bị</button>` : ''}${a.paused ? `<button type="button" class="btn-outline-dark px-2.5 py-1 text-[11px]" onclick="kdgPortal.securityAct('unblock','${esc(m.code)}')">Gỡ tạm khóa</button>` : ''}</div></td></tr>`;
+      };
+      const weak = rep ? rep.filter((x) => !x.ownPassword).length : 0;
+      const checks = [
+        [location.protocol === 'https:', 'Kết nối mã hóa (HTTPS)', location.protocol === 'https:' ? 'Trang đang được mở qua kết nối an toàn.' : 'Bản đang xem chưa dùng HTTPS; bản công bố luôn dùng HTTPS.'],
+        [true, 'Mật khẩu được mã hóa', 'Mật khẩu chỉ lưu dưới dạng mã băm; không ai, kể cả Gia chủ, xem được.'],
+        [true, 'Chống dò mật khẩu', 'Sai 5 lần trong 15 phút thì tài khoản tạm khóa đăng nhập 15 phút và được ghi vào Lịch sử.'],
+        [true, 'Dữ liệu riêng tư', 'Văn thư chỉ người gửi và người có quyền Xét duyệt đọc được; Lịch sử chỉ người có quyền xem.'],
+        [rep ? weak === 0 : false, 'Mật khẩu riêng', rep ? (weak ? `${weak} tài khoản còn mật khẩu ban đầu. Họ buộc phải đặt mật khẩu riêng ở lần đăng nhập đầu; Gia chủ nên đặt trước cho các tài khoản chưa dùng.` : 'Mọi tài khoản đã có mật khẩu riêng.') : 'Đang kiểm tra...']
+      ];
+      body = `<section class="kdg-admin-card"><h3>Bảo mật gia môn</h3><p>Tình trạng an toàn của web và các tài khoản. Chỉ Gia chủ thấy mục này.</p><ul class="kdg-sec-list">${checks.map(([ok, h, d]) => `<li class="${ok ? 'is-ok' : 'is-warn'}"><span aria-hidden="true">${ok ? '✓' : '!'}</span><div><strong>${esc(h)}</strong><p>${esc(d)}</p></div></li>`).join('')}</ul></section><section class="kdg-admin-card"><h3>Tài khoản</h3>${rep ? `<div class="overflow-x-auto"><table class="kdg-data-table kdg-adm-sec min-w-[640px]"><thead><tr><th>Mã</th><th>Tài khoản</th><th>Mật khẩu</th><th>Đang đăng nhập</th><th></th></tr></thead><tbody>${state.members.map(row).join('')}</tbody></table></div>` : '<p>Đang tải tình trạng tài khoản...</p>'}</section>`;
+    }
+
     if (t === 'guide') {
       const steps = [
         ['Phê duyệt nhân gia mới', 'Mục Nhân gia → tìm tài khoản đang “Chờ phê duyệt” → đổi trạng thái sang “Đang hoạt động”. Trước đó tài khoản chưa vào được khu nội bộ.'],
@@ -3095,9 +3150,10 @@ if (hosted) (async () => {
         ['Thông báo', 'Mục Thông báo → đăng, chỉnh sửa, ghim hoặc gỡ. Ba thông báo đứng đầu hiện ở trang chủ.'],
         ['Gia quy và Gia khúc', 'Mục Gia quy & Gia khúc → tu đính từng điều, thêm điều mới, hoặc đổi bài nhạc bằng liên kết YouTube.'],
         ['Nội dung, hình ảnh và kỷ niệm', 'Mục Nội dung website → Sửa trang để bấm thẳng vào chữ, ảnh cần đổi. Kỷ niệm chung được thêm ở cuối trang Gia môn lệ.'],
+        ['Bảo mật', 'Chỉ Gia chủ: mục Bảo mật cho biết tài khoản nào còn mật khẩu ban đầu, đang đăng nhập trên mấy thiết bị hoặc đang bị tạm khóa vì nhập sai. Tại đó đặt mật khẩu mới, đăng xuất thiết bị hoặc gỡ tạm khóa.'],
         ['Sao lưu', 'Mục Sao lưu → tải tệp sao lưu định kỳ. Tệp không chứa mật khẩu. Khôi phục chỉ thay nội dung website.'],
         ['Lịch sử', 'Mục Lịch sử ghi lại người thực hiện và thời gian của mọi thao tác quản trị.']
-      ].filter(([k]) => isMaster() || k !== 'Phân quyền Ban Quản Trị');
+      ].filter(([k]) => isMaster() || (k !== 'Phân quyền Ban Quản Trị' && k !== 'Bảo mật'));
       body = `<section class="kdg-admin-card"><h3>Hướng dẫn quản trị</h3><p>Các việc thường làm, không cần biết lập trình.</p></section>${steps.map(([h, d], i) => `<section class="kdg-admin-card"><h3>${i + 1}. ${esc(h)}</h3><p>${esc(d)}</p></section>`).join('')}`;
     }
 
@@ -3492,7 +3548,7 @@ if (hosted) (async () => {
             ${['Chờ xét duyệt', 'Đang xem xét', 'Yêu cầu bổ sung'].includes(p.status) ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.cancelPetition('${esc(p.id)}')">Hủy đơn ${esc(p.id)}</button>` : ''}
           </article>`).join('') || '<div class="text-xs text-[#260808]/55">Bạn chưa gửi đơn nào.</div>'}
       </div>` : ''}
-      <div class="pt-4 border-t hairline space-y-2">
+      <div class="pt-4 border-t hairline space-y-2" ${allowed('petitions') ? '' : 'hidden'}>
         <div class="text-xs font-bold text-maroon">Văn thư gần đây (${state.petitions.length})</div>
         ${state.petitions.slice(0, 8).map((p) => `
           <div class="bg-[#EFEACD]/70 border hairline px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3672,7 +3728,7 @@ if (hosted) (async () => {
     logout,
     openProfile,
     saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory,
-    promptChangePw,
+    promptChangePw, securityAct, securityPw,
     openAnnouncements,
     addAnnouncement,
     togglePin,
@@ -4128,6 +4184,12 @@ body > * { flex: 0 0 auto; }
 .kdg-admin-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
 .kdg-admin-stats > div { border:1px solid #B6A17B; background:#EFEACD; padding:14px 10px; display:flex; flex-direction:column; gap:5px; }
 .kdg-admin-stats span { font-size:.8rem; }.kdg-admin-stats strong { font-size:2rem; line-height:1.2; }.kdg-admin-stats button { text-align:left; color:#9C0312; font-size:.75rem; }
+.kdg-sec-list { display:grid; gap:8px; list-style:none; margin:0; padding:0; }
+.kdg-sec-list li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:start; padding:10px 12px; border:1px solid #B6A17B; background:#F5F1DC; }
+.kdg-sec-list li > span { width:1.5rem; height:1.5rem; display:grid; place-items:center; font-weight:700; font-size:.8rem; color:#F5F1DC; background:#4B6B3A; }
+.kdg-sec-list li.is-warn > span { background:#9C0312; }
+.kdg-sec-list strong { font-size:.9rem; color:#5A0A12; }
+.kdg-sec-list p { font-size:.82rem; line-height:1.5; }
 .kdg-admin-card { padding:16px; margin-bottom:14px; border:1px solid #B6A17B; background:#FBF8E9; display:grid; gap:10px; }
 .kdg-admin-card h3 { font-size:1.05rem; font-weight:700; }.kdg-admin-card p { font-size:.88rem; line-height:1.6; white-space:pre-line; }
 .kdg-admin-card > button { justify-self:start; }.kdg-admin-card input,.kdg-admin-card textarea,.kdg-admin-card select { min-width:0; max-width:100%; }

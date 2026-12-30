@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toPortal } from "@/lib/kdg-model";
-import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, mayUploadImage, visiblePortal } from "@/lib/kdg-policy";
+import { ADDRESS_LIMIT, LOGIN_LIMIT, applyPetitionEffects, auditChanges, countAttempt, findLoginMember, maySignIn, mayUploadImage, minutesBlocked, visiblePortal } from "@/lib/kdg-policy";
 
 const portal = () => toPortal({
   members: [{ code: "QD-0001", account: "Gia chủ", role: "master", status: "Đang hoạt động" }, { code: "QD-0002", account: "Nhân gia", role: "member", status: "Đang hoạt động" }],
@@ -58,14 +58,42 @@ describe("Gia môn permissions and effective dates", () => {
   it("hides private reasons and history without the matching grant", () => {
     const value = portal(); const actor = value.members[0]; if (!actor) throw new Error("Missing actor");
     const restricted = { ...actor, role: "bqt", permissions: ["members"] };
-    expect(visiblePortal(value, restricted).petitions[0]?.reason).toBe("");
+    expect(visiblePortal(value, restricted).petitions).toEqual([]);
+    expect(visiblePortal(value, null).petitions).toEqual([]);
     expect(visiblePortal(value, restricted).auditLog).toEqual([]);
     expect(visiblePortal(value, actor).petitions[0]?.reason).toBe("Riêng tư");
     expect(visiblePortal(value, value.members[1] ?? null).petitions[0]?.reason).toBe("Riêng tư");
   });
   it("records real status changes without copying private profile text", () => {
     const before = portal(); const after = applyPetitionEffects(before, "02.01.2027");
-    expect(auditChanges(before, after).map(x => x.action)).toContain("Cập nhật nhân gia");
+    expect(auditChanges(before, after).map(x => x.action)).toContain("Đổi trạng thái");
     expect(auditChanges(before, after).map(x => x.action)).toContain("Xét duyệt văn thư");
+  });
+  it("pauses sign-in for 15 minutes after five wrong passwords, then starts counting again", () => {
+    const t0 = 1_000_000;
+    let a = countAttempt(null, t0, LOGIN_LIMIT);
+    for (let i = 0; i < 3; i++) a = countAttempt(a, t0 + i * 1000, LOGIN_LIMIT);
+    expect(a.fails).toBe(4);
+    expect(minutesBlocked(a, t0 + 5000)).toBe(0);
+    a = countAttempt(a, t0 + 5000, LOGIN_LIMIT);
+    expect(minutesBlocked(a, t0 + 5000)).toBe(15);
+    expect(minutesBlocked(a, t0 + 5000 + 14 * 60_000)).toBe(1);
+    expect(minutesBlocked(a, t0 + 5000 + 15 * 60_000)).toBe(0);
+    expect(countAttempt(a, t0 + 16 * 60_000, LOGIN_LIMIT).fails).toBe(1);
+    expect(minutesBlocked(null, t0)).toBe(0);
+  });
+  it("allows twenty wrong tries from one network address before pausing it", () => {
+    let a = countAttempt(null, 0, ADDRESS_LIMIT);
+    for (let i = 0; i < 18; i++) a = countAttempt(a, 1, ADDRESS_LIMIT);
+    expect(minutesBlocked(a, 2)).toBe(0);
+    expect(minutesBlocked(countAttempt(a, 2, ADDRESS_LIMIT), 2)).toBe(15);
+  });
+  it("names locking, unlocking, leaving, title and position changes in the history", () => {
+    const before = portal(); const after = portal(); const m = after.members[1]; if (!m) throw new Error("Missing test member");
+    m.locked = true; m.title = "Tân danh"; m.position = "Quản gia"; m.status = "Đã rời gia môn";
+    const actions = auditChanges(before, after).map((x) => x.action);
+    expect(actions).toEqual(expect.arrayContaining(["Khóa tài khoản", "Rời gia", "Đổi danh xưng", "Đổi chức vụ"]));
+    const back = auditChanges(after, before).map((x) => x.action);
+    expect(back).toEqual(expect.arrayContaining(["Mở khóa tài khoản", "Nhập gia"]));
   });
 });

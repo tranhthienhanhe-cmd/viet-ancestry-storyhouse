@@ -58,6 +58,28 @@ export type Database = {
         }
         Relationships: []
       }
+      kdg_login_attempts: {
+        Row: {
+          blocked_until: string | null
+          fails: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_until?: string | null
+          fails?: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          blocked_until?: string | null
+          fails?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       kdg_sessions: {
         Row: {
           created_at: string

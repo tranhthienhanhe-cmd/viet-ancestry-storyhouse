@@ -18,6 +18,33 @@ export function mayUploadImage(actor: Member | null): boolean {
   return actor !== null && maySignIn(actor);
 }
 
+const LEFT_STATUSES = ["Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"];
+const ROLE_NAMES: Record<string, string> = { master: "Gia chủ", bqt: "Ban Quản Trị", member: "Nhân gia" };
+
+/* ---------- limits on repeated attempts ---------- */
+
+export type Attempts = { fails: number; windowStart: number; blockedUntil: number };
+export type Limit = { max: number; windowMs: number; blockMs: number };
+
+/** Five wrong passwords for one account within 15 minutes pause sign-in for 15 minutes. */
+export const LOGIN_LIMIT: Limit = { max: 5, windowMs: 15 * 60_000, blockMs: 15 * 60_000 };
+/** One network address gets a wider allowance, so a shared connection is not shut out by one person. */
+export const ADDRESS_LIMIT: Limit = { max: 20, windowMs: 15 * 60_000, blockMs: 15 * 60_000 };
+/** Five new registrations per hour from one network address. */
+export const REGISTER_LIMIT: Limit = { max: 5, windowMs: 60 * 60_000, blockMs: 60 * 60_000 };
+
+/** Whole minutes left before the next try is accepted; 0 when it may go ahead. */
+export function minutesBlocked(attempts: Attempts | null, now: number): number {
+  return attempts && attempts.blockedUntil > now ? Math.ceil((attempts.blockedUntil - now) / 60_000) : 0;
+}
+
+/** Counts one more attempt, starting a new count when the earlier ones are too old. */
+export function countAttempt(attempts: Attempts | null, now: number, limit: Limit): Attempts {
+  const fresh = !attempts || now - attempts.windowStart > limit.windowMs;
+  const fails = fresh ? 1 : attempts.fails + 1;
+  return { fails, windowStart: fresh ? now : attempts.windowStart, blockedUntil: fails >= limit.max ? now + limit.blockMs : 0 };
+}
+
 function dayValue(value: string): string {
   const match = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(value);
   if (match) return `${match[3]}-${match[2]}-${match[1]}`;
@@ -43,11 +70,11 @@ export function applyPetitionEffects(portal: Portal, today: string): Portal {
   return next;
 }
 
+/** Petitions are private: reviewers see all of them, a member sees their own, visitors see none. */
 export function visiblePortal(portal: Portal, actor: Member | null): Portal {
   return {
     ...portal,
-    petitions: portal.petitions.map((p) => canManage(actor, "petitions") || (actor && p.memberCode === actor.code)
-      ? p : { ...p, reason: "", extra: "", attachment: "", reviewNote: "" }),
+    petitions: canManage(actor, "petitions") ? portal.petitions : portal.petitions.filter((p) => actor !== null && p.memberCode === actor.code),
     auditLog: canManage(actor, "logs") ? portal.auditLog : [],
   };
 }
@@ -58,9 +85,19 @@ export function auditChanges(before: Portal, after: Portal): { action: string; d
   for (const m of after.members) {
     const old = before.members.find((x) => x.code === m.code);
     if (!old) { changes.push({ action: "Cấp mã nhân gia", detail: `${m.code} — ${m.account}` }); continue; }
-    const fields = ["account", "title", "rank", "position", "group", "status", "role", "locked", "permissions", "bio", "quote", "avatar", "cover", "social", "ruleAck", "joinDate"];
+    const who = `${m.code} — ${m.account}`;
+    if (old.locked !== m.locked) changes.push({ action: m.locked ? "Khóa tài khoản" : "Mở khóa tài khoản", detail: who });
+    if (old.status !== m.status) {
+      const action = LEFT_STATUSES.includes(m.status) ? "Rời gia" : old.status === "Chờ phê duyệt" || LEFT_STATUSES.includes(old.status) ? "Nhập gia" : "Đổi trạng thái";
+      changes.push({ action, detail: `${who}: ${old.status} → ${m.status}` });
+    }
+    if (old.title !== m.title) changes.push({ action: "Đổi danh xưng", detail: `${who}: ${old.title} → ${m.title}` });
+    if (old.position !== m.position) changes.push({ action: "Đổi chức vụ", detail: `${who}: ${old.position} → ${m.position}` });
+    if (old.rank !== m.rank) changes.push({ action: "Đổi vai vế", detail: `${who}: ${old.rank} → ${m.rank}` });
+    if (old.role !== m.role || JSON.stringify(old.permissions) !== JSON.stringify(m.permissions)) changes.push({ action: "Đổi quyền quản trị", detail: `${who}: ${ROLE_NAMES[old.role] ?? old.role} → ${ROLE_NAMES[m.role] ?? m.role}` });
+    const fields = ["account", "group", "bio", "quote", "avatar", "cover", "social", "ruleAck", "joinDate"];
     const changed = fields.filter((key) => JSON.stringify(Reflect.get(old, key)) !== JSON.stringify(Reflect.get(m, key)));
-    if (changed.length) changes.push({ action: "Cập nhật nhân gia", detail: `${m.code}: ${changed.join(", ")}; trạng thái ${old.status} → ${m.status}; chức vụ ${old.position} → ${m.position}` });
+    if (changed.length) changes.push({ action: "Cập nhật hồ sơ", detail: `${who}: ${changed.join(", ")}` });
   }
   for (const p of after.petitions) {
     const old = before.petitions.find((x) => x.id === p.id);

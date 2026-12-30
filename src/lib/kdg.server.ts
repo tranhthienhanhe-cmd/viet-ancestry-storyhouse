@@ -18,7 +18,21 @@ import {
   type Portal,
   type Rec,
 } from "./kdg-model";
-import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, mayUploadImage, visiblePortal } from "./kdg-policy";
+import {
+  ADDRESS_LIMIT,
+  LOGIN_LIMIT,
+  REGISTER_LIMIT,
+  applyPetitionEffects,
+  auditChanges,
+  countAttempt,
+  findLoginMember,
+  maySignIn,
+  mayUploadImage,
+  minutesBlocked,
+  visiblePortal,
+  type Attempts,
+  type Limit,
+} from "./kdg-policy";
 
 const SESSION_DAYS = 30;
 // Initial passwords from the original page, kept only as hashes. A member
@@ -137,21 +151,69 @@ async function setPassword(code: string, password: string) {
   if (error) throw new Error("kdg credential write failed");
 }
 
-async function passwordMatches(member: Member, password: string) {
+/** "own" for a password the member set, "initial" for the shared starting one, null when wrong. */
+async function passwordMatches(member: Member, password: string): Promise<"own" | "initial" | null> {
   const { data, error } = await supabaseAdmin
     .from("kdg_credentials")
     .select("salt, hash")
     .eq("member_code", member.code)
     .maybeSingle();
   if (error) throw new Error("kdg credential read failed");
-  if (data) return (await strongHash(password, data.salt)) === data.hash;
+  if (data) return (await strongHash(password, data.salt)) === data.hash ? "own" : null;
   const expected =
     member.role === "master"
       ? DEFAULT_HASH.master
       : member.position === "Quản gia"
         ? DEFAULT_HASH.steward
         : DEFAULT_HASH.member;
-  return legacyHash(password) === expected;
+  return legacyHash(password) === expected ? "initial" : null;
+}
+
+/* ---------- limits on repeated attempts ---------- */
+
+async function readAttempts(key: string): Promise<Attempts | null> {
+  const { data, error } = await supabaseAdmin
+    .from("kdg_login_attempts")
+    .select("fails, window_start, blocked_until")
+    .eq("key", key)
+    .maybeSingle();
+  if (error) throw new Error("kdg attempts read failed");
+  if (!data) return null;
+  return {
+    fails: data.fails,
+    windowStart: new Date(data.window_start).getTime(),
+    blockedUntil: data.blocked_until ? new Date(data.blocked_until).getTime() : 0,
+  };
+}
+
+/** Records one more attempt and says whether this one reached the limit. */
+async function recordAttempt(key: string, limit: Limit): Promise<boolean> {
+  const next = countAttempt(await readAttempts(key), Date.now(), limit);
+  const { error } = await supabaseAdmin.from("kdg_login_attempts").upsert({
+    key,
+    fails: next.fails,
+    window_start: new Date(next.windowStart).toISOString(),
+    blocked_until: next.blockedUntil ? new Date(next.blockedUntil).toISOString() : null,
+  });
+  if (error) throw new Error("kdg attempts write failed");
+  return next.blockedUntil > 0;
+}
+
+async function clearAttempts(key: string) {
+  const { error } = await supabaseAdmin.from("kdg_login_attempts").delete().eq("key", key);
+  if (error) throw new Error("kdg attempts clear failed");
+}
+
+const waitMessage = (minutes: number) =>
+  `Đã thử sai quá nhiều lần. Xin chờ ${minutes} phút rồi thử lại, hoặc liên hệ Gia chủ.`;
+
+function systemLog(action: string, detail: string) {
+  return changePortal(null, (stored) => ({
+    portal: {
+      ...stored,
+      auditLog: [{ id: logId(), time: nowStr(), actor: "Hệ thống", action, detail }, ...stored.auditLog].slice(0, 500),
+    },
+  }));
 }
 
 async function actorOf(token: unknown, portal: Portal): Promise<Member | null> {
@@ -184,7 +246,7 @@ const logId = () => `log-${Date.now()}-${crypto.randomUUID().slice(0, 4)}`;
 
 /* ---------- actions ---------- */
 
-export async function kdgAction(body: Rec): Promise<Rec> {
+export async function kdgAction(body: Rec, address = "unknown"): Promise<Rec> {
   const token = body["token"];
   switch (body["action"]) {
     case "load": {
@@ -207,16 +269,43 @@ export async function kdgAction(body: Rec): Promise<Rec> {
     case "login": {
       const id = str(body["id"], 120).trim().toLowerCase();
       const password = str(body["pw"], 200);
+      const newPassword = str(body["newPw"], 200);
+      const addressKey = `ip:${address}`;
+      const addressWait = minutesBlocked(await readAttempts(addressKey), Date.now());
+      if (addressWait) return { ok: false, error: waitMessage(addressWait) };
       const { portal, pv } = await loadPortal();
       const member = findLoginMember(portal.members, id);
-      if (!member) return { ok: false, error: "Không tìm thấy mã nhân gia hoặc tên account này." };
+      if (!member) {
+        await recordAttempt(addressKey, ADDRESS_LIMIT);
+        return { ok: false, error: "Không tìm thấy mã nhân gia hoặc tên account này." };
+      }
+      const memberKey = `login:${member.code}`;
+      const memberWait = minutesBlocked(await readAttempts(memberKey), Date.now());
+      if (memberWait) return { ok: false, error: waitMessage(memberWait) };
       if (member.locked)
         return { ok: false, error: "Tài khoản đang bị khóa. Vui lòng liên hệ Gia chủ." };
-      if (!(await passwordMatches(member, password)))
+      const matched = await passwordMatches(member, password);
+      if (!matched) {
+        await recordAttempt(addressKey, ADDRESS_LIMIT);
+        if (await recordAttempt(memberKey, LOGIN_LIMIT)) {
+          await systemLog("Tạm khóa đăng nhập", `${member.code}: nhập sai mật khẩu ${LOGIN_LIMIT.max} lần, tạm khóa 15 phút.`);
+          return { ok: false, error: waitMessage(15) };
+        }
         return { ok: false, error: "Mật khẩu chưa chính xác." };
+      }
       if (member.status === MEMBER_PENDING && member.role === "member")
         return { ok: false, error: `Tài khoản ${member.code} đang chờ Gia chủ phê duyệt.` };
       if (!maySignIn(member)) return { ok: false, error: "Tài khoản đã bị thu hồi quyền truy cập. Vui lòng liên hệ Gia chủ." };
+      // The shared starting password only opens the door once: the member must replace it to get in.
+      if (matched === "initial") {
+        if (!newPassword)
+          return { ok: false, needNewPw: true, error: "Đây là mật khẩu ban đầu. Hãy đặt mật khẩu riêng để tiếp tục." };
+        if (newPassword.length < 8 || newPassword === password)
+          return { ok: false, needNewPw: true, error: "Mật khẩu mới phải từ 8 ký tự trở lên và khác mật khẩu ban đầu." };
+        await setPassword(member.code, newPassword);
+        await systemLog("Đặt mật khẩu riêng", `${member.code} đã thay mật khẩu ban đầu.`);
+      }
+      await clearAttempts(memberKey);
       const newToken = crypto.randomUUID() + crypto.randomUUID();
       const { error } = await supabaseAdmin.from("kdg_sessions").insert({
         token_hash: await sha256(newToken),
@@ -243,7 +332,11 @@ export async function kdgAction(body: Rec): Promise<Rec> {
       const social = str(body["social"], 300).trim();
       const password = str(body["pw"], 200);
       if (!name) return { ok: false, error: "Hãy điền tên account." };
-      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
+      if (password.length < 8) return { ok: false, error: "Mật khẩu phải từ 8 ký tự trở lên." };
+      const registerKey = `reg:${address}`;
+      if (minutesBlocked(await readAttempts(registerKey), Date.now()))
+        return { ok: false, error: "Đã có quá nhiều lượt đăng ký từ kết nối này. Xin thử lại sau một giờ." };
+      await recordAttempt(registerKey, REGISTER_LIMIT);
       let code = "";
       const result = await changePortal(token, (portal) => {
         const highest = portal.members.reduce(
@@ -311,7 +404,7 @@ export async function kdgAction(body: Rec): Promise<Rec> {
     case "changePw": {
       const code = str(body["code"], 12);
       const password = str(body["pw"], 200);
-      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
+      if (password.length < 8) return { ok: false, error: "Mật khẩu phải từ 8 ký tự trở lên." };
       let allowed = false;
       const result = await changePortal(token, (portal, actor) => {
         const target = portal.members.find((m) => m.code === code);
@@ -331,6 +424,58 @@ export async function kdgAction(body: Rec): Promise<Rec> {
         await setPassword(code, password);
         const { error } = await supabaseAdmin.from("kdg_sessions").delete().eq("member_code", code);
         if (error) throw new Error("kdg password session revoke failed");
+        await clearAttempts(`login:${code}`);
+      }
+      return result;
+    }
+
+    // What the Gia chủ needs to keep accounts safe; never any password or token.
+    case "security": {
+      const { portal } = await loadPortal();
+      const actor = await actorOf(token, portal);
+      if (actor?.role !== "master") return { ok: false, error: "Chỉ Gia chủ xem được mục Bảo mật." };
+      const [creds, sessions, attempts] = await Promise.all([
+        supabaseAdmin.from("kdg_credentials").select("member_code"),
+        supabaseAdmin.from("kdg_sessions").select("member_code").gt("expires_at", new Date().toISOString()),
+        supabaseAdmin.from("kdg_login_attempts").select("key").like("key", "login:%").gt("blocked_until", new Date().toISOString()),
+      ]);
+      if (creds.error || sessions.error || attempts.error) throw new Error("kdg security read failed");
+      const own = new Set(creds.data.map((row) => row.member_code));
+      const paused = new Set(attempts.data.map((row) => row.key.slice(6)));
+      return {
+        ok: true,
+        accounts: portal.members.map((m) => ({
+          code: m.code,
+          ownPassword: own.has(m.code),
+          devices: sessions.data.filter((row) => row.member_code === m.code).length,
+          paused: paused.has(m.code),
+        })),
+      };
+    }
+
+    case "endSessions":
+    case "unblock": {
+      const code = str(body["code"], 12);
+      const ending = body["action"] === "endSessions";
+      let done = false;
+      const result = await changePortal(token, (portal, actor) => {
+        const target = portal.members.find((m) => m.code === code);
+        if (actor?.role !== "master" || !target) return { error: "Chỉ Gia chủ thực hiện được việc này." };
+        done = true;
+        const log: LogEntry = {
+          id: logId(),
+          time: nowStr(),
+          actor: `${actor.account} (${actor.code})`,
+          action: ending ? "Đăng xuất mọi thiết bị" : "Gỡ tạm khóa đăng nhập",
+          detail: `${target.code} — ${target.account}`,
+        };
+        return { portal: { ...portal, auditLog: [log, ...portal.auditLog].slice(0, 500) } };
+      });
+      if (result.ok && done) {
+        if (ending) {
+          const { error } = await supabaseAdmin.from("kdg_sessions").delete().eq("member_code", code);
+          if (error) throw new Error("kdg session revoke failed");
+        } else await clearAttempts(`login:${code}`);
       }
       return result;
     }
@@ -414,6 +559,7 @@ export async function kdgImage(name: string): Promise<Response> {
   return new Response(data, {
     headers: {
       "content-type": data.type || "image/jpeg",
+      "x-content-type-options": "nosniff",
       "cache-control": "public, max-age=31536000, immutable",
     },
   });
