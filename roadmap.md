@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Giảm độ mờ ảnh Gia khúc, tinh chỉnh nút nhạc và danh sách cho hài hòa
+
+- [x] Khung Gia khúc phủ kín toàn vùng trên mọi thiết bị, không hở nền dưới
+
+- [x] Giữ kiểu khung Gia khúc gốc; ngang trên điện thoại/máy tính bảng, dọc trên laptop, khôi phục bố cục laptop 7–2–3
+
 - [x] Sửa khoảng dư ở đầu trang/menu trên điện thoại; thử trạng thái khách và Gia chủ mô phỏng ở năm kích cỡ, giữ menu dùng được
 - [x] Trải ngang khung ảnh Gia khúc, làm mờ nền, đặt đàn và trích dẫn trong cuộn thư mở ngang; kiểm tra bốn kích cỡ và công tắc hiệu ứng
 - [x] Tăng âm lượng Gia khúc lên 100%, tự phát khi vào web; giữ tạm dừng khi chuyển trang/cập nhật bài, thử trên máy tính và điện thoại với trình phát mô phỏng
