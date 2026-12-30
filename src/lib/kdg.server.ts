@@ -7,6 +7,7 @@ import {
   MEMBER_PENDING,
   PENDING,
   isAdmin,
+  canManage,
   mergePortal,
   str,
   toContent,
@@ -17,6 +18,7 @@ import {
   type Portal,
   type Rec,
 } from "./kdg-model";
+import { applyPetitionEffects, auditChanges, maySignIn, visiblePortal } from "./kdg-policy";
 
 const SESSION_DAYS = 30;
 // Initial passwords from the original page, kept only as hashes. A member
@@ -68,8 +70,18 @@ async function changePortal(
     const result = change(portal, actor, pv);
     if ("error" in result) return { ok: false, error: result.error };
     if ("stale" in result) return { ok: false, stale: true, ...view(portal, pv, actor) };
-    if (await writePortal(result.portal, pv)) {
-      const fresh = toPortal(result.portal);
+    const changes = auditChanges(portal, result.portal);
+    const logged = { ...result.portal, auditLog: [
+      ...changes.map((change) => ({ ...change, id: logId(), time: nowStr(), actor: actor ? `${actor.account} (${actor.code})` : "Hệ thống / Khách" })),
+      ...result.portal.auditLog,
+    ].slice(0, 500) };
+    if (await writePortal(logged, pv)) {
+      const fresh = toPortal(logged);
+      const revoked = fresh.members.filter((m) => !maySignIn(m)).map((m) => m.code);
+      if (revoked.length) {
+        const { error } = await supabaseAdmin.from("kdg_sessions").delete().in("member_code", revoked);
+        if (error) throw new Error("kdg session revoke failed");
+      }
       const me = actor ? (fresh.members.find((m) => m.code === actor.code) ?? null) : null;
       return { ok: true, ...view(fresh, pv + 1, me) };
     }
@@ -151,19 +163,13 @@ async function actorOf(token: unknown, portal: Portal): Promise<Member | null> {
     .maybeSingle();
   if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
   const member = portal.members.find((m) => m.code === data.member_code);
-  return member && !member.locked ? member : null;
+  return member && maySignIn(member) ? member : null;
 }
 
 /* ---------- what each visitor may see ---------- */
 
 function view(portal: Portal, pv: number, actor: Member | null) {
-  if (isAdmin(actor)) return { portal, pv, me: actor?.code ?? null };
-  const petitions = portal.petitions.map((p) =>
-    actor && p.memberCode === actor.code
-      ? p
-      : { ...p, reason: "", extra: "", attachment: "", reviewNote: "" },
-  );
-  return { portal: { ...portal, petitions, auditLog: [] }, pv, me: actor?.code ?? null };
+  return { portal: visiblePortal(portal, actor), pv, me: actor?.code ?? null };
 }
 
 const p = (n: number) => String(n).padStart(2, "0");
@@ -182,7 +188,13 @@ export async function kdgAction(body: Rec): Promise<Rec> {
   const token = body["token"];
   switch (body["action"]) {
     case "load": {
-      const [{ portal, pv }, contentDoc] = await Promise.all([loadPortal(), readDoc("content")]);
+      let { portal, pv } = await loadPortal();
+      const effective = applyPetitionEffects(portal, nowStr().slice(0, 10));
+      if (auditChanges(portal, effective).length) {
+        await changePortal(null, (stored) => ({ portal: applyPetitionEffects(stored, nowStr().slice(0, 10)) }));
+        ({ portal, pv } = await loadPortal());
+      }
+      const contentDoc = await readDoc("content");
       const actor = await actorOf(token, portal);
       return {
         ok: true,
@@ -209,6 +221,7 @@ export async function kdgAction(body: Rec): Promise<Rec> {
         return { ok: false, error: "Mật khẩu chưa chính xác." };
       if (member.status === MEMBER_PENDING && member.role === "member")
         return { ok: false, error: `Tài khoản ${member.code} đang chờ Gia chủ phê duyệt.` };
+      if (!maySignIn(member)) return { ok: false, error: "Tài khoản đã bị thu hồi quyền truy cập. Vui lòng liên hệ Gia chủ." };
       const newToken = crypto.randomUUID() + crypto.randomUUID();
       const { error } = await supabaseAdmin.from("kdg_sessions").insert({
         token_hash: await sha256(newToken),
@@ -319,20 +332,32 @@ export async function kdgAction(body: Rec): Promise<Rec> {
         };
         return { portal: { ...portal, auditLog: [log, ...portal.auditLog].slice(0, 200) } };
       });
-      if (result.ok && allowed) await setPassword(code, password);
+      if (result.ok && allowed) {
+        await setPassword(code, password);
+        const { error } = await supabaseAdmin.from("kdg_sessions").delete().eq("member_code", code);
+        if (error) throw new Error("kdg password session revoke failed");
+      }
       return result;
+    }
+
+    case "backup": {
+      const { portal, pv } = await loadPortal();
+      const actor = await actorOf(token, portal);
+      if (!canManage(actor, "backup")) return { ok: false, error: "Bạn chưa được cấp quyền sao lưu." };
+      const content = await readDoc("content");
+      return { ok: true, portal, pv, me: actor?.code ?? null, content: toContent(content.data), cv: content.version };
     }
 
     case "savePortal":
       return changePortal(token, (portal, actor, version) =>
         isAdmin(actor) && body["pv"] !== version
           ? { stale: true }
-          : { portal: mergePortal(portal, body["state"], actor) },
+          : { portal: applyPetitionEffects(mergePortal(portal, body["state"], actor, nowStr()), nowStr().slice(0, 10)) },
       );
 
     case "saveContent": {
       const { portal } = await loadPortal();
-      if (!isAdmin(await actorOf(token, portal)))
+      if (!canManage(await actorOf(token, portal), "edit"))
         return { ok: false, error: "Chỉ Gia chủ và Ban Quản Trị được sửa trang." };
       const next = toContent(body["content"]);
       const { data, error } = await supabaseAdmin
@@ -355,12 +380,16 @@ export async function kdgAction(body: Rec): Promise<Rec> {
           cv: doc.version,
         };
       }
+      await changePortal(token, (stored, actor) => ({ portal: {
+        ...stored,
+        auditLog: [{ id: logId(), time: nowStr(), actor: actor ? `${actor.account} (${actor.code})` : "Hệ thống", action: "Cập nhật nội dung website", detail: "Đã lưu chữ, ảnh, Danh lục hoặc Đại sự ký." }, ...stored.auditLog].slice(0, 500),
+      } }));
       return { ok: true, content: next, cv: Number(body["cv"]) + 1 };
     }
 
     case "upload": {
       const { portal } = await loadPortal();
-      if (!isAdmin(await actorOf(token, portal)))
+      if (!canManage(await actorOf(token, portal), "edit"))
         return { ok: false, error: "Chỉ Gia chủ và Ban Quản Trị được thay ảnh." };
       const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(
         str(body["dataUrl"], 7_000_000),

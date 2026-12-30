@@ -8,3 +8,8 @@
 - [x] Mục "Hồ sơ nhân gia" ở trang Danh lục: chỉ quản trị viên thấy
 - [x] Hộp hồ sơ thành viên khi mở ra: sửa màu, kiểu dáng và bố cục cho đồng bộ
 - [x] Kiểm tra lại trang quản trị trên điện thoại, máy tính bảng, máy tính; sửa lỗi bố cục và màu
+
+- [x] Trung tâm quản trị thống nhất: tổng quan, nhân gia, phân quyền, xét duyệt, thông báo, gia quy, nội dung, sao lưu
+- [x] Cưỡng chế quyền trên máy chủ, lịch sử đáng tin cậy và trạng thái văn thư theo ngày hiệu lực
+- [x] Kiểm tra chức năng và bố cục trên điện thoại, máy tính bảng, máy tính
+- [ ] Gia quy thập điều: tệp bổ sung vẫn là thất điều; chờ đúng bản mười điều từ người dùng

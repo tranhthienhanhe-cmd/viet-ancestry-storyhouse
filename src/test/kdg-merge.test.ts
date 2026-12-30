@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mergePortal, type Member, type Petition, type Portal } from "@/lib/kdg-model";
+import { mergePortal, PERMISSIONS, canManage, type Member, type Petition, type Portal } from "@/lib/kdg-model";
 
 const member = (code: string, role: string, extra: Partial<Member> = {}): Member => ({
   code,
@@ -121,6 +121,57 @@ describe("what a save may change", () => {
     ]);
     const next = mergePortal(stored(), sent, master);
     expect(next.members[0]).toEqual(master);
-    expect(next.members[2]).toEqual({ ...plain, role: "bqt", locked: true });
+    expect(next.members[2]).toEqual({ ...plain, role: "bqt", locked: true, permissions: PERMISSIONS });
+  });
+
+  it("keeps Ban Quản Trị inside the Gia chủ's explicit grants", () => {
+    const restricted = { ...admin, permissions: ["announcements"] };
+    const sent = { ...stored(), members: [master, restricted, { ...plain, status: "Tạm nghỉ" }], extraRules: [{ num: "Bát", title: "Mới", content: "Mới" }], announcements: [] };
+    const next = mergePortal(stored(), sent, restricted);
+    expect(next.members[2]?.status).toBe("Đang hoạt động");
+    expect(next.extraRules).toEqual([]);
+    expect(next.announcements).toEqual([]);
+    expect(canManage(restricted, "edit")).toBe(false);
+    expect(canManage(restricted, "announcements")).toBe(true);
+  });
+
+  it("does not let Ban Quản Trị grant permissions to themselves", () => {
+    const restricted = { ...admin, permissions: ["members"] };
+    const next = mergePortal(stored(), withMembers([master, { ...restricted, permissions: PERMISSIONS }, plain]), restricted);
+    expect(next.members[1]?.permissions).toBeUndefined();
+  });
+
+  it("keeps browser-forged audit entries out of the permanent history", () => {
+    const next = mergePortal(stored(), { ...stored(), auditLog: [{ id: "fake", actor: "Gia chủ", action: "Giả mạo", time: "", detail: "" }] }, master);
+    expect(next.auditLog).toEqual([]);
+  });
+
+  it("sets the actual reviewer rather than accepting the browser's claimed identity", () => {
+    const next = mergePortal(stored(), { ...stored(), petitions: [petition("PET-OLD1", { status: "Đã phê duyệt", reviewer: "Giả Gia chủ", reviewTime: "Giả thời gian" })] }, admin, "30.12.2026 12:00");
+    expect(next.petitions[0]?.reviewer).toBe(`${admin.account} (${admin.code})`);
+    expect(next.petitions[0]?.reviewTime).toBe("30.12.2026 12:00");
+  });
+
+  it("preserves an unchanged decision's original reviewer", () => {
+    const portal = { ...stored(), petitions: [petition("PET-OLD1", { reviewer: "Người trước", reviewTime: "29.12.2026" })] };
+    const next = mergePortal(portal, portal, admin, "30.12.2026");
+    expect(next.petitions[0]?.reviewer).toBe("Người trước");
+  });
+
+  it("lets the Gia chủ update the whole official rule collection", () => {
+    const rules = [{ num: "Nhất", title: "Tôn ti hữu tự", content: "Nội dung chính thức" }];
+    expect(mergePortal(stored(), { ...stored(), rules }, master).rules).toEqual(rules);
+    expect(mergePortal(stored(), { ...stored(), rules }, plain).rules).toBeUndefined();
+  });
+
+  it("keeps the Gia chủ from revoking their own access through status", () => {
+    const next = mergePortal(stored(), withMembers([{ ...master, status: "Đã rời gia môn" }, admin, plain]), master);
+    expect(next.members[0]?.status).toBe("Đang hoạt động");
+  });
+
+  it("adds each member code only once even when a browser sends duplicates", () => {
+    const added = member("QD-0004", "member");
+    const next = mergePortal(stored(), withMembers([master, admin, plain, added, added]), master);
+    expect(next.members.filter(m => m.code === "QD-0004")).toHaveLength(1);
   });
 });

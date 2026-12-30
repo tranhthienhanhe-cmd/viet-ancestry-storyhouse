@@ -20,6 +20,7 @@ export type Member = {
   social: string;
   locked: boolean;
   ruleAck: boolean;
+  permissions?: string[];
 };
 export type Petition = {
   id: string;
@@ -37,6 +38,7 @@ export type Petition = {
   reviewer: string;
   reviewTime: string;
   reviewNote: string;
+  effectApplied?: boolean;
 };
 type Announcement = {
   id: string;
@@ -57,6 +59,7 @@ export type Portal = {
   auditLog: LogEntry[];
   music: Music;
   extraRules: Rule[];
+  rules?: Rule[];
 };
 type RosterRow = { rank: string; title: string; account: string };
 export type Content = {
@@ -102,6 +105,9 @@ function toMember(v: unknown): Member | null {
     social: str(v["social"], 300),
     locked: v["locked"] === true,
     ruleAck: v["ruleAck"] === true,
+    permissions: Array.isArray(v["permissions"])
+      ? v["permissions"].filter((x): x is string => typeof x === "string" && PERMISSIONS.includes(x))
+      : [...PERMISSIONS],
   };
 }
 
@@ -125,6 +131,7 @@ function toPetition(v: unknown): Petition | null {
     reviewer: str(v["reviewer"], 160),
     reviewTime: str(v["reviewTime"], 20),
     reviewNote: str(v["reviewNote"], 2000),
+    effectApplied: v["effectApplied"] === true,
   };
 }
 
@@ -177,6 +184,7 @@ export function toPortal(v: unknown): Portal {
       url: str(music["url"], 500),
     },
     extraRules: arr(r["extraRules"]).map(toRule).filter(notNull).slice(0, 100),
+    ...(Array.isArray(r["rules"]) ? { rules: arr(r["rules"]).map(toRule).filter(notNull).slice(0, 100) } : {}),
   };
 }
 
@@ -225,7 +233,10 @@ export function toContent(v: unknown): Content {
   };
 }
 
-export const isAdmin = (m: Member | null) => !!m && (m.role === "master" || m.role === "bqt");
+export const PERMISSIONS = ["members", "petitions", "announcements", "rules", "music", "edit", "backup", "logs"];
+export const canManage = (m: Member | null, permission: string) =>
+  !!m && !m.locked && (m.role === "master" || (m.role === "bqt" && (m.permissions ?? PERMISSIONS).includes(permission)));
+export const isAdmin = (m: Member | null) => !!m && !m.locked && (m.role === "master" || m.role === "bqt");
 
 /* ---------- the rule that decides what a save may change ---------- */
 
@@ -233,7 +244,7 @@ export const isAdmin = (m: Member | null) => !!m && (m.role === "master" || m.ro
  * Starts from the stored state and takes from the browser's copy only what
  * this visitor is allowed to change. Anything else in the copy is ignored.
  */
-export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member | null): Portal {
+export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member | null, time = ""): Portal {
   const incoming = toPortal(incomingRaw);
   const admin = isAdmin(actor);
   const master = actor?.role === "master";
@@ -249,22 +260,20 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
   for (const p of incoming.petitions) {
     const existing = known.get(p.id);
     if (existing) {
-      if (admin) {
+      if (canManage(actor, "petitions") && (existing.status !== p.status || existing.reviewNote !== p.reviewNote)) {
         existing.status = p.status;
-        existing.reviewer = p.reviewer;
-        existing.reviewTime = p.reviewTime;
+        existing.reviewer = `${actor?.account} (${actor?.code})`;
+        existing.reviewTime = time;
         existing.reviewNote = p.reviewNote;
       }
     } else if (newPetitions.length < (admin ? 50 : 3)) {
-      newPetitions.push({ ...p, status: PENDING, reviewer: "", reviewTime: "", reviewNote: "" });
+      newPetitions.push({ ...p, memberCode: actor?.code ?? "", memberName: actor?.account ?? p.memberName, status: PENDING, reviewer: "", reviewTime: "", reviewNote: "", effectApplied: false });
     }
   }
   next.petitions = [...newPetitions, ...next.petitions].slice(0, 500);
 
   // The log only grows.
-  const loggedIds = new Set(stored.auditLog.map((l) => l.id));
-  const newLogs = incoming.auditLog.filter((l) => !loggedIds.has(l.id)).slice(0, admin ? 50 : 5);
-  next.auditLog = [...newLogs, ...stored.auditLog].slice(0, 200);
+  next.auditLog = stored.auditLog;
 
   if (actor) {
     const sent = new Map(incoming.members.map((m) => [m.code, m]));
@@ -272,13 +281,13 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
       const c = sent.get(m.code);
       if (!c) continue;
       const self = m.code === actor.code;
-      if (admin && (master || m.role !== "master")) {
+      if (canManage(actor, "members") && (master || m.role !== "master")) {
         m.group = c.group;
         m.rank = c.rank;
         m.title = c.title;
         m.account = c.account || m.account;
         m.position = c.position;
-        m.status = c.status;
+        if (m.role !== "master" || !["Chờ phê duyệt", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"].includes(c.status)) m.status = c.status;
         m.joinDate = c.joinDate;
         m.bio = c.bio;
         m.quote = c.quote;
@@ -290,6 +299,7 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
         if (master && !self) {
           m.locked = c.locked;
           m.role = c.role;
+          if (m.role === "bqt") m.permissions = c.permissions ?? [...PERMISSIONS];
         }
       } else if (self) {
         m.account = c.account || m.account;
@@ -301,15 +311,20 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
         m.ruleAck = m.ruleAck || c.ruleAck;
       }
     }
-    if (admin) {
+    if (canManage(actor, "members")) {
       const have = new Set(next.members.map((m) => m.code));
       const added = incoming.members.filter((m) => !have.has(m.code)).slice(0, 20);
       for (const m of added) {
+        if (have.has(m.code)) continue;
+        have.add(m.code);
         next.members.push({ ...m, role: master ? m.role : "member", locked: false });
       }
-      next.announcements = incoming.announcements;
-      next.music = incoming.music;
+    }
+    if (canManage(actor, "announcements")) next.announcements = incoming.announcements;
+    if (canManage(actor, "music")) next.music = incoming.music;
+    if (canManage(actor, "rules")) {
       next.extraRules = incoming.extraRules;
+      if (incoming.rules) next.rules = incoming.rules;
     }
   }
   return next;
