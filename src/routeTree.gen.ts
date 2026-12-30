@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiKdgRouteImport } from './routes/api/kdg'
+import { Route as ApiKdgImgNameRouteImport } from './routes/api/kdg-img.$name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKdgRoute = ApiKdgRouteImport.update({
+  id: '/api/kdg',
+  path: '/api/kdg',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKdgImgNameRoute = ApiKdgImgNameRouteImport.update({
+  id: '/api/kdg-img/$name',
+  path: '/api/kdg-img/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/kdg': typeof ApiKdgRoute
+  '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/kdg': typeof ApiKdgRoute
+  '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/kdg': typeof ApiKdgRoute
+  '/api/kdg-img/$name': typeof ApiKdgImgNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/kdg' | '/api/kdg-img/$name'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/kdg' | '/api/kdg-img/$name'
+  id: '__root__' | '/' | '/api/kdg' | '/api/kdg-img/$name'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiKdgRoute: typeof ApiKdgRoute
+  ApiKdgImgNameRoute: typeof ApiKdgImgNameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/kdg': {
+      id: '/api/kdg'
+      path: '/api/kdg'
+      fullPath: '/api/kdg'
+      preLoaderRoute: typeof ApiKdgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kdg-img/$name': {
+      id: '/api/kdg-img/$name'
+      path: '/api/kdg-img/$name'
+      fullPath: '/api/kdg-img/$name'
+      preLoaderRoute: typeof ApiKdgImgNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiKdgRoute: ApiKdgRoute,
+  ApiKdgImgNameRoute: ApiKdgImgNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

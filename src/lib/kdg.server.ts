@@ -1,0 +1,396 @@
+// Shared data for the Gia Điển page: every read and write of the shared
+// state goes through here, so roles are enforced on the server and the
+// browser never sees password hashes.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+import {
+  MEMBER_PENDING,
+  PENDING,
+  isAdmin,
+  mergePortal,
+  str,
+  toContent,
+  toPortal,
+  type LogEntry,
+  type Member,
+  type Petition,
+  type Portal,
+  type Rec,
+} from "./kdg-model";
+
+const SESSION_DAYS = 30;
+// Initial passwords from the original page, kept only as hashes. A member
+// uses one until they set their own password.
+const DEFAULT_HASH = {
+  master: "40e1e6be1c6c",
+  steward: "1c77aba23571fe",
+  member: "12758a900a0cb",
+};
+
+/* ---------- storage ---------- */
+
+async function readDoc(id: "portal" | "content") {
+  const { data, error } = await supabaseAdmin
+    .from("kdg_docs")
+    .select("data, version")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) throw new Error(`kdg doc ${id} unavailable`);
+  return data;
+}
+
+async function writePortal(next: Portal, version: number): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("kdg_docs")
+    .update({ data: next, version: version + 1, updated_at: new Date().toISOString() })
+    .eq("id", "portal")
+    .eq("version", version)
+    .select("version");
+  if (error) throw new Error("kdg portal write failed");
+  return data.length === 1;
+}
+
+async function loadPortal() {
+  const doc = await readDoc("portal");
+  return { portal: toPortal(doc.data), pv: doc.version };
+}
+
+type Change = { portal: Portal } | { error: string } | { stale: true };
+
+/** Applies a change on top of the newest stored state, retrying when another write got in first. */
+async function changePortal(
+  token: unknown,
+  change: (portal: Portal, actor: Member | null, version: number) => Change,
+) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { portal, pv } = await loadPortal();
+    const actor = await actorOf(token, portal);
+    const result = change(portal, actor, pv);
+    if ("error" in result) return { ok: false, error: result.error };
+    if ("stale" in result) return { ok: false, stale: true, ...view(portal, pv, actor) };
+    if (await writePortal(result.portal, pv)) {
+      const fresh = toPortal(result.portal);
+      const me = actor ? (fresh.members.find((m) => m.code === actor.code) ?? null) : null;
+      return { ok: true, ...view(fresh, pv + 1, me) };
+    }
+  }
+  return { ok: false, error: "Hệ thống đang bận, xin thử lại." };
+}
+
+/* ---------- passwords and sessions ---------- */
+
+const enc = new TextEncoder();
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+async function sha256(text: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(text))));
+}
+
+async function strongHash(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100_000 },
+    key,
+    256,
+  );
+  return hex(new Uint8Array(bits));
+}
+
+// The original page's hash, used only to recognise the initial passwords.
+function legacyHash(password: string) {
+  const s = "kdg_2026_salt::" + password;
+  let h1 = 0xdeadbeef ^ s.length;
+  let h2 = 0x41c6ce57 ^ s.length;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+async function setPassword(code: string, password: string) {
+  const salt = crypto.randomUUID();
+  const { error } = await supabaseAdmin.from("kdg_credentials").upsert({
+    member_code: code,
+    salt,
+    hash: await strongHash(password, salt),
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error("kdg credential write failed");
+}
+
+async function passwordMatches(member: Member, password: string) {
+  const { data, error } = await supabaseAdmin
+    .from("kdg_credentials")
+    .select("salt, hash")
+    .eq("member_code", member.code)
+    .maybeSingle();
+  if (error) throw new Error("kdg credential read failed");
+  if (data) return (await strongHash(password, data.salt)) === data.hash;
+  const expected =
+    member.role === "master"
+      ? DEFAULT_HASH.master
+      : member.position === "Quản gia"
+        ? DEFAULT_HASH.steward
+        : DEFAULT_HASH.member;
+  return legacyHash(password) === expected;
+}
+
+async function actorOf(token: unknown, portal: Portal): Promise<Member | null> {
+  if (typeof token !== "string" || token.length < 20 || token.length > 200) return null;
+  const { data } = await supabaseAdmin
+    .from("kdg_sessions")
+    .select("member_code, expires_at")
+    .eq("token_hash", await sha256(token))
+    .maybeSingle();
+  if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
+  const member = portal.members.find((m) => m.code === data.member_code);
+  return member && !member.locked ? member : null;
+}
+
+/* ---------- what each visitor may see ---------- */
+
+function view(portal: Portal, pv: number, actor: Member | null) {
+  if (isAdmin(actor)) return { portal, pv, me: actor?.code ?? null };
+  const petitions = portal.petitions.map((p) =>
+    actor && p.memberCode === actor.code
+      ? p
+      : { ...p, reason: "", extra: "", attachment: "", reviewNote: "" },
+  );
+  return { portal: { ...portal, petitions, auditLog: [] }, pv, me: actor?.code ?? null };
+}
+
+const p = (n: number) => String(n).padStart(2, "0");
+
+function nowStr() {
+  // Vietnam time, matching the dd.mm.yyyy hh:mm format the page writes.
+  const d = new Date(Date.now() + 7 * 3600_000);
+  return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+const logId = () => `log-${Date.now()}-${crypto.randomUUID().slice(0, 4)}`;
+
+/* ---------- actions ---------- */
+
+export async function kdgAction(body: Rec): Promise<Rec> {
+  const token = body["token"];
+  switch (body["action"]) {
+    case "load": {
+      const [{ portal, pv }, contentDoc] = await Promise.all([loadPortal(), readDoc("content")]);
+      const actor = await actorOf(token, portal);
+      return {
+        ok: true,
+        ...view(portal, pv, actor),
+        content: toContent(contentDoc.data),
+        cv: contentDoc.version,
+      };
+    }
+
+    case "login": {
+      const id = str(body["id"], 120).trim().toLowerCase();
+      const password = str(body["pw"], 200);
+      const { portal, pv } = await loadPortal();
+      const member =
+        id.length >= 2
+          ? portal.members.find(
+              (m) => m.code.toLowerCase() === id || m.account.toLowerCase().includes(id),
+            )
+          : undefined;
+      if (!member) return { ok: false, error: "Không tìm thấy mã nhân gia hoặc tên account này." };
+      if (member.locked)
+        return { ok: false, error: "Tài khoản đang bị khóa. Vui lòng liên hệ Gia chủ." };
+      if (!(await passwordMatches(member, password)))
+        return { ok: false, error: "Mật khẩu chưa chính xác." };
+      if (member.status === MEMBER_PENDING && member.role === "member")
+        return { ok: false, error: `Tài khoản ${member.code} đang chờ Gia chủ phê duyệt.` };
+      const newToken = crypto.randomUUID() + crypto.randomUUID();
+      const { error } = await supabaseAdmin.from("kdg_sessions").insert({
+        token_hash: await sha256(newToken),
+        member_code: member.code,
+        expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString(),
+      });
+      if (error) throw new Error("kdg session write failed");
+      return { ok: true, token: newToken, ...view(portal, pv, member) };
+    }
+
+    case "logout": {
+      if (typeof token === "string" && token.length >= 20) {
+        await supabaseAdmin
+          .from("kdg_sessions")
+          .delete()
+          .eq("token_hash", await sha256(token));
+      }
+      return { ok: true };
+    }
+
+    case "register": {
+      const name = str(body["name"], 120).trim();
+      const title = str(body["title"], 80).trim() || "Chưa định danh";
+      const social = str(body["social"], 300).trim();
+      const password = str(body["pw"], 200);
+      if (!name) return { ok: false, error: "Hãy điền tên account." };
+      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
+      let code = "";
+      const result = await changePortal(token, (portal) => {
+        const highest = portal.members.reduce(
+          (n, m) => Math.max(n, Number(m.code.slice(3)) || 0),
+          0,
+        );
+        code = "QD-" + String(highest + 1).padStart(4, "0");
+        const now = nowStr();
+        const today = now.slice(0, 10);
+        const member: Member = {
+          code,
+          group: "juniors",
+          rank: "Tân Nhân",
+          title,
+          account: name,
+          role: "member",
+          position: "Nhân gia",
+          status: MEMBER_PENDING,
+          joinDate: today,
+          bio: "Tân nhân gia chờ phê duyệt nhập gia.",
+          quote: "啓於一念，盈於同心。",
+          avatar: "",
+          cover: "",
+          social,
+          locked: false,
+          ruleAck: true,
+        };
+        const petition: Petition = {
+          id: "PET-" + Date.now().toString(36).toUpperCase(),
+          type: "Đơn xin nhập gia",
+          memberCode: code,
+          memberName: name,
+          titleRole: `${title} · Tân Nhân`,
+          dateSubmitted: now,
+          startDate: today,
+          endDate: "",
+          reason: "Đăng ký trực tuyến và đã xác nhận nắm rõ Gia quy.",
+          extra: social ? `MXH: ${social}` : "",
+          attachment: "",
+          status: PENDING,
+          reviewer: "",
+          reviewTime: "",
+          reviewNote: "",
+        };
+        const log: LogEntry = {
+          id: logId(),
+          time: now,
+          actor: name,
+          action: "Đăng ký tài khoản mới",
+          detail: `${name} được cấp mã ${code} (Chờ phê duyệt)`,
+        };
+        return {
+          portal: {
+            ...portal,
+            members: [...portal.members, member],
+            petitions: [petition, ...portal.petitions].slice(0, 500),
+            auditLog: [log, ...portal.auditLog].slice(0, 200),
+          },
+        };
+      });
+      if (result.ok) await setPassword(code, password);
+      return { ...result, code };
+    }
+
+    case "changePw": {
+      const code = str(body["code"], 12);
+      const password = str(body["pw"], 200);
+      if (password.length < 6) return { ok: false, error: "Mật khẩu phải từ 6 ký tự trở lên." };
+      let allowed = false;
+      const result = await changePortal(token, (portal, actor) => {
+        const target = portal.members.find((m) => m.code === code);
+        if (!actor || !target || (actor.code !== code && actor.role !== "master"))
+          return { error: "Bạn không có quyền đổi mật khẩu này." };
+        allowed = true;
+        const log: LogEntry = {
+          id: logId(),
+          time: nowStr(),
+          actor: `${actor.account} (${actor.code})`,
+          action: "Đổi mật khẩu",
+          detail: `Tài khoản ${code} đã cập nhật mật khẩu.`,
+        };
+        return { portal: { ...portal, auditLog: [log, ...portal.auditLog].slice(0, 200) } };
+      });
+      if (result.ok && allowed) await setPassword(code, password);
+      return result;
+    }
+
+    case "savePortal":
+      return changePortal(token, (portal, actor, version) =>
+        isAdmin(actor) && body["pv"] !== version
+          ? { stale: true }
+          : { portal: mergePortal(portal, body["state"], actor) },
+      );
+
+    case "saveContent": {
+      const { portal } = await loadPortal();
+      if (!isAdmin(await actorOf(token, portal)))
+        return { ok: false, error: "Chỉ Gia chủ và Ban Quản Trị được sửa trang." };
+      const next = toContent(body["content"]);
+      const { data, error } = await supabaseAdmin
+        .from("kdg_docs")
+        .update({
+          data: next,
+          version: Number(body["cv"]) + 1,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", "content")
+        .eq("version", Number(body["cv"]))
+        .select("version");
+      if (error) throw new Error("kdg content write failed");
+      if (data.length !== 1) {
+        const doc = await readDoc("content");
+        return {
+          ok: false,
+          error: "Trang vừa được người khác cập nhật, xin thao tác lại.",
+          content: toContent(doc.data),
+          cv: doc.version,
+        };
+      }
+      return { ok: true, content: next, cv: Number(body["cv"]) + 1 };
+    }
+
+    case "upload": {
+      const { portal } = await loadPortal();
+      if (!isAdmin(await actorOf(token, portal)))
+        return { ok: false, error: "Chỉ Gia chủ và Ban Quản Trị được thay ảnh." };
+      const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(
+        str(body["dataUrl"], 7_000_000),
+      );
+      const kind = match?.[1];
+      const payload = match?.[2];
+      if (!kind || !payload) return { ok: false, error: "Ảnh không hợp lệ hoặc quá lớn." };
+      const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+      const name = `${crypto.randomUUID()}.${kind === "jpeg" ? "jpg" : kind}`;
+      const { error } = await supabaseAdmin.storage
+        .from("kdg-images")
+        .upload(name, bytes, { contentType: `image/${kind}` });
+      if (error) return { ok: false, error: "Không lưu được ảnh." };
+      return { ok: true, url: `/api/kdg-img/${name}` };
+    }
+
+    default:
+      return { ok: false, error: "Yêu cầu không hợp lệ." };
+  }
+}
+
+export async function kdgImage(name: string): Promise<Response> {
+  if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(name))
+    return new Response("Not found", { status: 404 });
+  const { data, error } = await supabaseAdmin.storage.from("kdg-images").download(name);
+  if (error) return new Response("Not found", { status: 404 });
+  return new Response(data, {
+    headers: {
+      "content-type": data.type || "image/jpeg",
+      "cache-control": "public, max-age=31536000, immutable",
+    },
+  });
+}

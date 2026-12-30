@@ -45,3 +45,9 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## Architecture
+
+- The site is the user's original single-file page, kept in `public/gia-dien.html` (vanilla JS, Tailwind CDN); `/` redirects to it. Edit that HTML file for content, look or behaviour changes; why: a faithful port without rewriting ~3,500 lines.
+- Shared data lives in Lovable Cloud and is reached only through `POST /api/kdg` (`src/lib/kdg.server.ts`); the page's `window.kdgApi` calls it. Tables have no browser access. Why: the page's own code is untrusted, so roles and passwords are enforced on the server.
+- What a save may change is decided in `mergePortal` (`src/lib/kdg-model.ts`): it starts from stored state and copies only what the caller's role allows. Add new shared fields there and in the `to*` cleaners, with a test in `src/test/kdg-merge.test.ts`.

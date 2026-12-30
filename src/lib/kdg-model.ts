@@ -1,0 +1,316 @@
+// Shapes of the Gia Điển shared data, the cleaning of what a browser sends,
+// and the rule that decides what each visitor may change.
+
+export type Rec = Record<string, unknown>;
+
+export type Member = {
+  code: string;
+  group: string;
+  rank: string;
+  title: string;
+  account: string;
+  role: string;
+  position: string;
+  status: string;
+  joinDate: string;
+  bio: string;
+  quote: string;
+  avatar: string;
+  cover: string;
+  social: string;
+  locked: boolean;
+  ruleAck: boolean;
+};
+export type Petition = {
+  id: string;
+  type: string;
+  memberCode: string;
+  memberName: string;
+  titleRole: string;
+  dateSubmitted: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  extra: string;
+  attachment: string;
+  status: string;
+  reviewer: string;
+  reviewTime: string;
+  reviewNote: string;
+};
+type Announcement = {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  author: string;
+  date: string;
+  pinned: boolean;
+};
+export type LogEntry = { id: string; time: string; actor: string; action: string; detail: string };
+type Music = { title: string; artist: string; url: string };
+type Rule = { num: string; title: string; content: string };
+export type Portal = {
+  members: Member[];
+  announcements: Announcement[];
+  petitions: Petition[];
+  auditLog: LogEntry[];
+  music: Music;
+  extraRules: Rule[];
+};
+type RosterRow = { rank: string; title: string; account: string };
+export type Content = {
+  edits: Record<string, string>;
+  imgs: Record<string, string>;
+  members: { elders: RosterRow[]; juniors: RosterRow[] } | null;
+  events: { date: string; text: string }[];
+  track: { title: string; url: string } | null;
+};
+
+export const PENDING = "Chờ xét duyệt";
+export const MEMBER_PENDING = "Chờ phê duyệt";
+const ROLES = ["master", "bqt", "member"];
+
+export const isRec = (v: unknown): v is Rec =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+export const str = (v: unknown, max = 2000): string =>
+  typeof v === "string" ? v.slice(0, max) : "";
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+function notNull<T>(v: T | null): v is T {
+  return v !== null;
+}
+
+function toMember(v: unknown): Member | null {
+  if (!isRec(v)) return null;
+  const code = str(v["code"], 12);
+  if (!/^QD-\d{4,6}$/.test(code)) return null;
+  const role = str(v["role"], 10);
+  return {
+    code,
+    group: v["group"] === "elders" ? "elders" : "juniors",
+    rank: str(v["rank"], 80),
+    title: str(v["title"], 80),
+    account: str(v["account"], 120),
+    role: ROLES.includes(role) ? role : "member",
+    position: str(v["position"], 80),
+    status: str(v["status"], 60),
+    joinDate: str(v["joinDate"], 20),
+    bio: str(v["bio"], 2000),
+    quote: str(v["quote"], 300),
+    avatar: str(v["avatar"], 200_000),
+    cover: str(v["cover"], 200_000),
+    social: str(v["social"], 300),
+    locked: v["locked"] === true,
+    ruleAck: v["ruleAck"] === true,
+  };
+}
+
+function toPetition(v: unknown): Petition | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 40);
+  if (!/^[A-Za-z0-9-]{4,40}$/.test(id)) return null;
+  return {
+    id,
+    type: str(v["type"], 80),
+    memberCode: str(v["memberCode"], 12),
+    memberName: str(v["memberName"], 120),
+    titleRole: str(v["titleRole"], 160),
+    dateSubmitted: str(v["dateSubmitted"], 20),
+    startDate: str(v["startDate"], 20),
+    endDate: str(v["endDate"], 20),
+    reason: str(v["reason"], 4000),
+    extra: str(v["extra"], 1000),
+    attachment: str(v["attachment"], 1000),
+    status: str(v["status"], 40) || PENDING,
+    reviewer: str(v["reviewer"], 160),
+    reviewTime: str(v["reviewTime"], 20),
+    reviewNote: str(v["reviewNote"], 2000),
+  };
+}
+
+function toAnnouncement(v: unknown): Announcement | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 60);
+  if (!id) return null;
+  return {
+    id,
+    category: str(v["category"], 60),
+    title: str(v["title"], 200),
+    body: str(v["body"], 6000),
+    author: str(v["author"], 160),
+    date: str(v["date"], 20),
+    pinned: v["pinned"] === true,
+  };
+}
+
+function toLog(v: unknown): LogEntry | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 60);
+  if (!id) return null;
+  return {
+    id,
+    time: str(v["time"], 20),
+    actor: str(v["actor"], 160),
+    action: str(v["action"], 120),
+    detail: str(v["detail"], 500),
+  };
+}
+
+function toRule(v: unknown): Rule | null {
+  if (!isRec(v)) return null;
+  const title = str(v["title"], 200);
+  if (!title) return null;
+  return { num: str(v["num"], 40), title, content: str(v["content"], 4000) };
+}
+
+export function toPortal(v: unknown): Portal {
+  const r = isRec(v) ? v : {};
+  const music = isRec(r["music"]) ? r["music"] : {};
+  return {
+    members: arr(r["members"]).map(toMember).filter(notNull),
+    announcements: arr(r["announcements"]).map(toAnnouncement).filter(notNull).slice(0, 200),
+    petitions: arr(r["petitions"]).map(toPetition).filter(notNull),
+    auditLog: arr(r["auditLog"]).map(toLog).filter(notNull),
+    music: {
+      title: str(music["title"], 200),
+      artist: str(music["artist"], 200),
+      url: str(music["url"], 500),
+    },
+    extraRules: arr(r["extraRules"]).map(toRule).filter(notNull).slice(0, 100),
+  };
+}
+
+function stringMap(v: unknown, maxKeys: number, maxValue: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isRec(v)) return out;
+  for (const [k, value] of Object.entries(v).slice(0, maxKeys)) {
+    if (typeof value === "string" && k.length <= 600) out[k] = value.slice(0, maxValue);
+  }
+  return out;
+}
+
+function toRoster(v: unknown): RosterRow[] {
+  return arr(v)
+    .slice(0, 300)
+    .map((x) => {
+      const r = isRec(x) ? x : {};
+      return {
+        rank: str(r["rank"], 80),
+        title: str(r["title"], 80),
+        account: str(r["account"], 120),
+      };
+    });
+}
+
+export function toContent(v: unknown): Content {
+  const r = isRec(v) ? v : {};
+  const members = r["members"];
+  const track = r["track"];
+  return {
+    edits: stringMap(r["edits"], 3000, 6000),
+    imgs: stringMap(r["imgs"], 500, 400_000),
+    members: isRec(members)
+      ? { elders: toRoster(members["elders"]), juniors: toRoster(members["juniors"]) }
+      : null,
+    events: arr(r["events"])
+      .slice(0, 500)
+      .map((x) => {
+        const e = isRec(x) ? x : {};
+        return { date: str(e["date"], 12), text: str(e["text"], 1000) };
+      }),
+    track:
+      isRec(track) && typeof track["url"] === "string" && track["url"]
+        ? { title: str(track["title"], 200), url: str(track["url"], 500) }
+        : null,
+  };
+}
+
+export const isAdmin = (m: Member | null) => !!m && (m.role === "master" || m.role === "bqt");
+
+/* ---------- the rule that decides what a save may change ---------- */
+
+/**
+ * Starts from the stored state and takes from the browser's copy only what
+ * this visitor is allowed to change. Anything else in the copy is ignored.
+ */
+export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member | null): Portal {
+  const incoming = toPortal(incomingRaw);
+  const admin = isAdmin(actor);
+  const master = actor?.role === "master";
+  const next: Portal = {
+    ...stored,
+    members: stored.members.map((m) => ({ ...m })),
+    petitions: stored.petitions.map((p) => ({ ...p })),
+  };
+
+  // Anyone may file new petitions; only admins may review existing ones.
+  const known = new Map(next.petitions.map((p) => [p.id, p]));
+  const newPetitions: Petition[] = [];
+  for (const p of incoming.petitions) {
+    const existing = known.get(p.id);
+    if (existing) {
+      if (admin) {
+        existing.status = p.status;
+        existing.reviewer = p.reviewer;
+        existing.reviewTime = p.reviewTime;
+        existing.reviewNote = p.reviewNote;
+      }
+    } else if (newPetitions.length < (admin ? 50 : 3)) {
+      newPetitions.push({ ...p, status: PENDING, reviewer: "", reviewTime: "", reviewNote: "" });
+    }
+  }
+  next.petitions = [...newPetitions, ...next.petitions].slice(0, 500);
+
+  // The log only grows.
+  const loggedIds = new Set(stored.auditLog.map((l) => l.id));
+  const newLogs = incoming.auditLog.filter((l) => !loggedIds.has(l.id)).slice(0, admin ? 50 : 5);
+  next.auditLog = [...newLogs, ...stored.auditLog].slice(0, 200);
+
+  if (actor) {
+    const sent = new Map(incoming.members.map((m) => [m.code, m]));
+    for (const m of next.members) {
+      const c = sent.get(m.code);
+      if (!c) continue;
+      const self = m.code === actor.code;
+      if (admin && (master || m.role !== "master")) {
+        m.group = c.group;
+        m.rank = c.rank;
+        m.title = c.title;
+        m.account = c.account || m.account;
+        m.position = c.position;
+        m.status = c.status;
+        m.joinDate = c.joinDate;
+        m.bio = c.bio;
+        m.quote = c.quote;
+        m.avatar = c.avatar;
+        m.cover = c.cover;
+        m.social = c.social;
+        m.ruleAck = c.ruleAck;
+        // Only the Gia chủ changes roles and locks, and never their own.
+        if (master && !self) {
+          m.locked = c.locked;
+          m.role = c.role;
+        }
+      } else if (self) {
+        m.account = c.account || m.account;
+        m.social = c.social;
+        m.avatar = c.avatar;
+        m.cover = c.cover;
+        m.quote = c.quote;
+        m.bio = c.bio;
+        m.ruleAck = m.ruleAck || c.ruleAck;
+      }
+    }
+    if (admin) {
+      const have = new Set(next.members.map((m) => m.code));
+      const added = incoming.members.filter((m) => !have.has(m.code)).slice(0, 20);
+      for (const m of added) {
+        next.members.push({ ...m, role: master ? m.role : "member", locked: false });
+      }
+      next.announcements = incoming.announcements;
+      next.music = incoming.music;
+      next.extraRules = incoming.extraRules;
+    }
+  }
+  return next;
+}
