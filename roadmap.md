@@ -7,3 +7,4 @@
 - [x] Sắp xếp lại phần chân trang trên điện thoại cho gọn
 - [x] Mục "Hồ sơ nhân gia" ở trang Danh lục: chỉ quản trị viên thấy
 - [x] Hộp hồ sơ thành viên khi mở ra: sửa màu, kiểu dáng và bố cục cho đồng bộ
+- [x] Kiểm tra lại trang quản trị trên điện thoại, máy tính bảng, máy tính; sửa lỗi bố cục và màu
