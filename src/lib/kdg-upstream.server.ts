@@ -7,7 +7,10 @@ const FORWARDED = "x-kdg-forwarded";
 /** The published site's answer, or null when this host can reach the database itself. */
 export async function fromPublishedSite(request: Request, path: string, body?: string): Promise<Response | null> {
   // An already forwarded request is never sent on again, so two hosts cannot call each other forever.
-  if (process.env["SUPABASE_SERVICE_ROLE_KEY"] || request.headers.has(FORWARDED)) return null;
+  if (request.headers.has(FORWARDED)) return null;
+  // On Vercel always forward, even when someone filled in a key there: only Lovable hosting holds the real one.
+  const onVercel = Boolean(process.env["VERCEL"]) || new URL(request.url).hostname.endsWith(".vercel.app");
+  if (process.env["SUPABASE_SERVICE_ROLE_KEY"] && !onVercel) return null;
   const headers = new Headers({ [FORWARDED]: "1" });
   if (body !== undefined) headers.set("content-type", "application/json");
   try {
