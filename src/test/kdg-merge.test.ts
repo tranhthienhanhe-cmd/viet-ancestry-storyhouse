@@ -98,6 +98,17 @@ describe("what a save may change", () => {
     expect(next.members[2]).toEqual({ ...plain, bio: "Tiểu sử mới" });
   });
 
+  it("lets a member change their own picture and an administrator change it for them", () => {
+    const own = mergePortal(stored(), withMembers([master, admin, { ...plain, avatar: "/api/kdg-img/a.jpg", account: "Tên mới" }]), plain);
+    expect(own.members[2]?.avatar).toBe("/api/kdg-img/a.jpg");
+    expect(own.members[2]?.account).toBe("Tên mới");
+    const byAdmin = mergePortal(stored(), withMembers([master, admin, { ...plain, avatar: "/api/kdg-img/b.jpg", cover: "/api/kdg-img/c.jpg" }]), admin);
+    expect(byAdmin.members[2]?.avatar).toBe("/api/kdg-img/b.jpg");
+    expect(byAdmin.members[2]?.cover).toBe("/api/kdg-img/c.jpg");
+    const byOther = mergePortal(stored(), withMembers([master, { ...admin, avatar: "/api/kdg-img/x.jpg" }, plain]), plain);
+    expect(byOther.members[1]?.avatar).toBe("");
+  });
+
   it("lets Ban Quản Trị review petitions and change status, but not roles, locks or the Gia chủ", () => {
     const sent: Portal = {
       ...withMembers([

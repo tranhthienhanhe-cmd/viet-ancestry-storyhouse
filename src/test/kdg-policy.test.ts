@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toPortal } from "@/lib/kdg-model";
-import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, visiblePortal } from "@/lib/kdg-policy";
+import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, mayUploadImage, visiblePortal } from "@/lib/kdg-policy";
 
 const portal = () => toPortal({
   members: [{ code: "QD-0001", account: "Gia chủ", role: "master", status: "Đang hoạt động" }, { code: "QD-0002", account: "Nhân gia", role: "member", status: "Đang hoạt động" }],
@@ -15,6 +15,15 @@ describe("Gia môn permissions and effective dates", () => {
     expect(findLoginMember(members, " CHUTUKHANH ")?.code).toBe("QD-0001");
     expect(findLoginMember(members, "QD-0001")?.code).toBe("QD-0001");
     expect(findLoginMember(members.filter((m) => m.code !== "QD-0001"), "chutukhanh")).toBeUndefined();
+  });
+  it("lets every signed-in account upload a picture, but not visitors or revoked accounts", () => {
+    const [master, plain] = portal().members;
+    if (!master || !plain) throw new Error("Missing test member");
+    expect(mayUploadImage(plain)).toBe(true);
+    expect(mayUploadImage(master)).toBe(true);
+    expect(mayUploadImage(null)).toBe(false);
+    expect(mayUploadImage({ ...plain, locked: true })).toBe(false);
+    expect(mayUploadImage({ ...plain, status: "Đình chỉ hoạt động" })).toBe(false);
   });
   it("waits until the approved leave starts", () => {
     expect(applyPetitionEffects(portal(), "01.01.2027").members[1]?.status).toBe("Đang hoạt động");

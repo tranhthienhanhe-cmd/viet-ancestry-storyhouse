@@ -18,7 +18,7 @@ import {
   type Portal,
   type Rec,
 } from "./kdg-model";
-import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, visiblePortal } from "./kdg-policy";
+import { applyPetitionEffects, auditChanges, findLoginMember, maySignIn, mayUploadImage, visiblePortal } from "./kdg-policy";
 
 const SESSION_DAYS = 30;
 // Initial passwords from the original page, kept only as hashes. A member
@@ -384,8 +384,8 @@ export async function kdgAction(body: Rec): Promise<Rec> {
 
     case "upload": {
       const { portal } = await loadPortal();
-      if (!canManage(await actorOf(token, portal), "edit"))
-        return { ok: false, error: "Chỉ Gia chủ và Ban Quản Trị được thay ảnh." };
+      if (!mayUploadImage(await actorOf(token, portal)))
+        return { ok: false, error: "Hãy đăng nhập để tải ảnh lên." };
       const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(
         str(body["dataUrl"], 7_000_000),
       );

@@ -13,3 +13,4 @@
 - [x] Cưỡng chế quyền trên máy chủ, lịch sử đáng tin cậy và trạng thái văn thư theo ngày hiệu lực
 - [x] Kiểm tra chức năng và bố cục trên điện thoại, máy tính bảng, máy tính
 - [x] Dùng bản Gia quy thất điều hiện có theo xác nhận của người dùng
+- [x] Mọi tài khoản tự đổi ảnh và thông tin của mình; quản trị viên đổi được cho người khác

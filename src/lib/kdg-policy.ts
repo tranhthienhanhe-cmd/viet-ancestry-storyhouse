@@ -13,6 +13,11 @@ export function maySignIn(member: Member): boolean {
   return !member.locked && !["Chờ phê duyệt", "Đình chỉ hoạt động", "Đã rời gia môn", "Đã bị thanh lọc"].includes(member.status);
 }
 
+/** Every signed-in account may upload a picture for a profile; visitors may not. */
+export function mayUploadImage(actor: Member | null): boolean {
+  return actor !== null && maySignIn(actor);
+}
+
 function dayValue(value: string): string {
   const match = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(value);
   if (match) return `${match[3]}-${match[2]}-${match[1]}`;
