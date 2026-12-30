@@ -22,3 +22,4 @@ Theo tài liệu yêu cầu website (bản đọc 30.12):
 - [ ] Khôi phục mật khẩu: yêu cầu ghi rõ mã nhân gia cho Gia chủ
 - [ ] Gia môn lệ: lưu giữ hình ảnh và kỷ niệm chung
 - [ ] Hướng dẫn sử dụng trong trang quản trị
+- [ ] Gia khúc: quản trị viên dán link YouTube, chỉ phát tiếng (không hiện video), phát liên tục khi chuyển trang và tự lặp lại

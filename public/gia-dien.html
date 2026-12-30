@@ -2056,7 +2056,7 @@ function adminPage() {
     perms: () => `<form onsubmit="adm.add(event)" class="surface-paper p-5 space-y-3 text-sm"><h2 class="font-serif text-2xl text-maroon">Thêm quản trị viên</h2><div class="grid sm:grid-cols-3 gap-2"><input name="fullname" required placeholder="Tên hiển thị" ${field}/><input name="user" required placeholder="Tên đăng nhập" ${field}/><input name="pw" type="password" minlength="6" required placeholder="Mật khẩu (từ 6 ký tự)" ${field}/></div>${checks({})}<button class="btn-crimson px-4 py-2">Tạo tài khoản</button></form>
       <div class="grid md:grid-cols-2 gap-4">${db.users.map((x, i) => x.leader ? '' : `<div id="pm-${i}" class="surface-paper p-4 space-y-2 text-sm"><strong>${E(x.name)}</strong> <span class="text-xs">${E(x.user)}</span>${checks(x.perms)}<div class="flex gap-2">${btn('Lưu quyền', `adm.perm(${i})`, true)}${btn('Thu hồi tài khoản', `adm.remove(${i})`)}</div></div>`).join('')}</div>`,
     pets: () => box('Văn thư cần xử lý', inbox().map((p, i) => `<div class="border-t hairline pt-2"><strong>${E(p.type)}</strong> · ${E(db.reviews[p.id] || p.status || 'Chờ xét duyệt')}<p class="text-xs">${E(p.sender)} · ${E(p.createdAt)}${p.date ? ' · ' + E(p.date) : ''}</p><p>${E(p.reason)}</p><div class="flex flex-wrap gap-2 pt-1">${STATUSES.map((s) => btn(s, `adm.review(${i},'${s}')`)).join('')}</div></div>`).join('') || '<p>Chưa có văn thư.</p>'),
-    music: () => box('Gia khúc', `<p>Đang dùng: ${E(db.track ? db.track.title : 'Giai điệu ngũ cung mô phỏng')}</p><p class="text-xs">Tệp nhạc tải lên chỉ lưu trên thiết bị này.</p><div>${btn('Đổi nhạc', 'adm.music()', true)}</div>`),
+    music: () => box('Gia khúc', `<p>Đang dùng: ${E(db.track ? db.track.title : 'Giai điệu ngũ cung mô phỏng')}</p><p class="text-xs">Dán liên kết YouTube trong mục Gia quy &amp; Gia khúc; web chỉ phát tiếng.</p><div>${btn('Đổi nhạc', 'adm.music()', true)}</div>`),
     backup: () => box('Sao lưu và khôi phục', `<div>${btn('Tạo bản sao lưu', 'adm.backup()', true)}</div><textarea id="restoreBox" rows="3" placeholder="Dán bản sao lưu để khôi phục" ${field}></textarea><div>${btn('Khôi phục', 'adm.restore()')}</div>`),
     acc: () => box(E(u.name), `<form onsubmit="adm.password(event)" class="grid sm:grid-cols-3 gap-2"><input name="old" type="password" required placeholder="Mật khẩu hiện tại" ${field}/><input name="pw" type="password" minlength="6" required placeholder="Mật khẩu mới" ${field}/><button class="btn-crimson py-2">Đổi mật khẩu</button></form><div>${btn('Đăng xuất', 'adm.logout()')}</div>`),
   }[tab]();
@@ -2088,7 +2088,7 @@ window.adm = {
       if (await save()) { applyMembers(); toast('Đã khôi phục nội dung trang.'); renderAll(); }
     } catch (e) { toast('Bản sao lưu không hợp lệ.'); }
   },
-  music: () => openMusic(),
+  music: () => window.kdgPortal.openAdmin('rules'),
 };
 
 /* --- Văn thư --- */
@@ -2140,16 +2140,34 @@ function syncMusic() {
   set('playPauseLabel', isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'); set('heroQinPlayBtn', isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc');
   set('musicStatusText', isPlayingMusic ? (db.track ? 'Đang phát: ' + db.track.title : 'Đang phát giai điệu mô phỏng (chưa có bản thu gốc)') : 'Sẵn sàng');
   $('heroGuqinPlayer')?.classList.toggle('is-playing', isPlayingMusic);
+  if (ytId(db.track?.url)) document.querySelectorAll('a[href*="youtube.com/watch"][title^="Thưởng nhạc"]').forEach((a) => { a.href = db.track.url; a.title = 'Thưởng nhạc — ' + db.track.title; });
 }
 bgm.onplay = () => { isPlayingMusic = true; syncMusic(); }; bgm.onpause = () => { isPlayingMusic = false; syncMusic(); };
+const ytFrame = () => $('ytBox')?.querySelector('iframe');
+const ytCmd = (func, args = []) => ytFrame()?.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+/* Hết bài thì phát lại từ đầu; trạng thái nút theo đúng trình phát. */
+window.addEventListener('message', (e) => {
+  if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || e.source !== ytFrame()?.contentWindow) return;
+  let d; try { d = JSON.parse(e.data); } catch (err) { return; }
+  const st = d?.info?.playerState;
+  if (st === 0) { ytCmd('seekTo', [0, true]); ytCmd('playVideo'); }
+  else if (st === 1 && !isPlayingMusic) { isPlayingMusic = true; syncMusic(); }
+});
 toggleMusicPlay = async function () {
   const t = db.track;
   if (!t) { synth(); return syncMusic(); }
   if (ytId(t.url)) {
-    const frame = () => $('ytBox')?.querySelector('iframe');
-    const cmd = (func) => frame()?.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
-    if (isPlayingMusic) { cmd('pauseVideo'); isPlayingMusic = false; }
-    else { if (frame()) cmd('playVideo'); else document.body.insertAdjacentHTML('beforeend', `<div id="ytBox" class="fixed left-3 bottom-3 z-50 bg-[#0E0000]"><iframe title="YouTube" width="220" height="200" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${ytId(t.url)}?autoplay=1&loop=1&playlist=${ytId(t.url)}&enablejsapi=1"></iframe></div>`); isPlayingMusic = true; }
+    /* Chỉ phát tiếng: khung YouTube được giấu ngoài màn hình, không hiện video. */
+    if (isPlayingMusic) { ytCmd('pauseVideo'); isPlayingMusic = false; }
+    else {
+      if (ytFrame()) ytCmd('playVideo');
+      else {
+        const id = ytId(t.url);
+        document.body.insertAdjacentHTML('beforeend', `<div id="ytBox" aria-hidden="true" style="position:fixed;left:-9999px;top:0;width:200px;height:200px;opacity:0;pointer-events:none"><iframe title="Gia khúc" tabindex="-1" width="200" height="200" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&controls=0&playsinline=1&origin=${encodeURIComponent(location.origin)}"></iframe></div>`);
+        ytFrame().addEventListener('load', () => ytFrame()?.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'kdg-yt' }), '*'));
+      }
+      isPlayingMusic = true;
+    }
     return syncMusic();
   }
   if (isPlayingMusic) return bgm.pause();
@@ -2230,7 +2248,7 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 /* Đồng hồ đếm ngược tự cập nhật */
 setInterval(() => { if (currentView === 'events' && !editing) { const s = $('countdownBox'); if (!s) return; const t = document.createElement('div'); t.innerHTML = renderEvents(); const n = t.querySelector('#countdownBox'); if (n) s.innerHTML = n.innerHTML; } }, 30000);
 
-window.kdgSys = { setMusic: (music) => { if (!db.track?.file && music?.url && db.track?.url !== music.url) { bgm.pause(); $('ytBox')?.remove(); loaded = false; isPlayingMusic = false; db.track = { title:music.title, url:music.url }; syncMusic(); } }, setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
+window.kdgSys = { setMusic: (music) => { if (music?.url && db.track?.url !== music.url) { const was = isPlayingMusic; bgm.pause(); $('ytBox')?.remove(); loaded = false; isPlayingMusic = false; db.track = { title:music.title, url:music.url }; syncMusic(); if (was) toggleMusicPlay(); } }, setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
 window.kdg = { events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
 if (VIEWS.includes(location.hash.slice(1))) currentView = location.hash.slice(1);
 applyMembers(); renderAll(); listen();
@@ -3156,7 +3174,9 @@ if (hosted) (async () => {
             <input name="title" value="${esc(state.music.title)}" placeholder="Tên bài hát" class="input-paper px-3 py-2 text-xs" />
             <input name="artist" value="${esc(state.music.artist)}" placeholder="Thể hiện" class="input-paper px-3 py-2 text-xs" />
           </div>
-          <input name="url" value="${esc(state.music.url)}" placeholder="https://www.youtube.com/watch?v=..." class="input-paper w-full px-3 py-2 text-xs" />
+          <label class="block text-xs font-bold text-maroon" for="kdgMusicUrl">Liên kết YouTube của bài nhạc</label>
+          <input id="kdgMusicUrl" name="url" required value="${esc(state.music.url)}" placeholder="https://www.youtube.com/watch?v=..." class="input-paper w-full px-3 py-2 text-xs" />
+          <p class="text-[11px] text-[#260808]/70">Chỉ cần dán liên kết, không cần tải tệp. Web chỉ phát tiếng, không hiện video; nhạc tiếp tục khi chuyển trang và tự phát lại khi hết bài.</p>
           <button type="submit" class="btn-crimson px-4 py-1.5 text-xs font-bold">Lưu Gia khúc</button>
         </form>
       `;
@@ -3240,10 +3260,12 @@ if (hosted) (async () => {
     e.preventDefault();
     if (!allowed('music')) return;
     const fd = new FormData(e.target);
+    const url = String(fd.get('url')).trim();
+    if (!/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)[\w-]{11}/.test(url)) { toast('Hãy dán đúng liên kết bài nhạc trên YouTube.'); return; }
     state.music = {
       title: String(fd.get('title')).trim(),
       artist: String(fd.get('artist')).trim(),
-      url: String(fd.get('url')).trim()
+      url
     };
     logAudit('Cập nhật Gia khúc', `${state.music.title} — ${state.music.artist}`);
     save();
