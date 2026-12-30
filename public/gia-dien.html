@@ -3576,5 +3576,104 @@ if (hosted) (async () => {
   .kdg-chi-facts strong { color: #350303; }
   @media (max-width: 639px) { #appMain .kdg-chi .mg-tabs button { padding: 12px 2px; font-size: .95rem; white-space: nowrap; } .kdg-chi-seal { font-size: 1.25rem; } #appMain .kdg-chi header h2 { font-size: 1.4rem !important; line-height: 1.25; } }
 </style>
+<style id="kdg-scale">
+  /* Cân đối kích cỡ trên mọi thiết bị: chữ, khung và khoảng cách cùng co giãn theo bề ngang màn hình.
+     Khối này đứng cuối để thay cho các quy tắc "phóng to" ở trên. */
+  html { font-size: 15px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  @media (min-width: 640px) { html { font-size: 15.5px; } }
+  @media (min-width: 1024px) { html { font-size: 16px; } #appMain { zoom: 1; } }
+  @media (min-width: 1680px) { #appMain { zoom: 1.08; } }
+
+  /* Đề mục */
+  #appMain h2:is(.text-3xl, .sm\:text-4xl) { font-size: 2rem; line-height: 1.2; }
+  #appMain .mg-title { font-size: 1.6rem; margin-bottom: 22px; }
+
+  /* Danh lục */
+  #appMain .mg-tabs button, #appMain #rosterSearchInput { padding: 11px 10px; font-size: 1rem; }
+  #appMain #rosterSearchInput { padding-inline: 16px; }
+  #appMain .mg-grid { gap: 16px; }
+  #appMain .mg-card { flex: 1 1 300px; }
+  #appMain .mg-head { flex-basis: 100%; }
+  #appMain .mg-photo { width: 92px; height: 120px; margin: 14px 0 14px 14px; font-size: 2.1rem; }
+  #appMain .mg-head .mg-photo { width: 120px; height: 156px; }
+  #appMain .mg-info { padding: 12px 16px; }
+  #appMain .mg-rank, #appMain .mg-acc { font-size: .9rem; }
+  #appMain .mg-name { font-size: 1.35rem; line-height: 1.3; }
+  #appMain .mg-head .mg-name { font-size: 1.8rem; }
+  #appMain .mg-slip { width: 38px; line-height: 38px; font-size: 1.05rem; }
+  #appMain .mg-head .mg-slip { width: 50px; line-height: 50px; font-size: 1.3rem; }
+
+  /* Trúc giản */
+  #appMain .slips .slip { min-height: 270px; }
+  #appMain .slip b { font-size: 23px; }
+  #appMain .slip .words { font-size: 15px; }
+
+  /* Trang chủ */
+  .kdg-chi-body { font-size: 1rem; line-height: 1.7; }
+  .kdg-chi-seal { min-width: 2.75rem; height: 2.75rem; font-size: 1.35rem; }
+  #appMain section.hero-scope > .grid { min-height: min(68vh, 34rem); }
+
+  /* Máy tính bảng: tranh và cây đàn nằm ngang hàng */
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #appMain h2:is(.text-3xl, .sm\:text-4xl) { font-size: 1.8rem; }
+    #appMain section.hero-scope > .grid { min-height: 0; }
+    #appMain section.hero-scope > .grid > div:first-child { padding-block: 2.5rem; }
+    #appMain section.hero-scope > .grid > div:last-child { flex-direction: row; gap: 2.5rem; padding-block: 2rem; }
+    .hero-scroll-frame { width: 10rem; height: 13rem; }
+    #appMain section > div.py-12 { padding-block: 2.5rem; }
+  }
+
+  /* Điện thoại */
+  @media (max-width: 639px) {
+    #appMain h2:is(.text-3xl, .sm\:text-4xl) { font-size: 1.45rem; }
+    #appMain :is(h2, h3, p, div).text-2xl { font-size: 1.25rem; line-height: 1.3; }
+    #appMain :is(h2, h3, h4, p, div).text-xl { font-size: 1.12rem; line-height: 1.35; }
+    #appMain :is(h3, h4, p, div).text-lg { font-size: 1.04rem; line-height: 1.45; }
+    #appMain .mg-title { font-size: 1.3rem; margin-bottom: 16px; }
+
+    #appMain > .view-enter.px-6 { padding-block: 20px; }
+    #appMain section > div.px-6, #appMain section.hero-scope > .grid > div { padding-inline: 1.1rem; }
+    #appMain section > div:is(.py-12, .py-14) { padding-block: 1.75rem; }
+    #appMain .surface-paper:is(.p-6, .p-7, .p-8) { padding: 1.15rem; }
+    #appMain :is(.space-y-10, .space-y-12) > * + * { margin-top: 1.75rem; }
+
+    /* Phần mở đầu trang chủ */
+    #appMain section.hero-scope > .grid { min-height: 0; }
+    #appMain section.hero-scope > .grid > div:first-child { padding-block: 1.75rem; gap: 0; }
+    #appMain section.hero-scope .my-10 { margin-block: 1.5rem; }
+    #appMain section.hero-scope h1 { font-size: 2.5rem; }
+    #appMain section.hero-scope h1 + p { font-size: 1.3rem; }
+    #appMain section.hero-scope h1 + p + p { font-size: 1.02rem; }
+    #appMain section.hero-scope > .grid > div:last-child { flex-direction: row; gap: 1.1rem; padding-block: 1.5rem; }
+    .hero-scroll-frame { width: 6.5rem; height: 8.5rem; padding: 7px 6px; }
+    .home-player { flex: 1 1 0; min-width: 0; width: auto; }
+
+    /* Gia môn chí, Gia huấn, Gia môn đề thi */
+    #appMain .kdg-chi .mg-tabs button { padding: 9px 2px; font-size: .9rem; }
+    .kdg-chi-body { font-size: .98rem; line-height: 1.62; }
+    .kdg-chi-couplet { padding: .8rem .75rem; }
+    .kdg-chi-seal { min-width: 2.4rem; height: 2.4rem; font-size: 1.15rem; }
+    #appMain .kdg-chi header h2 { font-size: 1.25rem !important; }
+
+    /* Danh lục */
+    #appMain .mg-bar { gap: 10px; }
+    #appMain .mg-tabs button, #appMain #rosterSearchInput { padding-block: 9px; font-size: .95rem; }
+    #appMain .mg-grid { gap: 10px; }
+    #appMain .mg-photo, #appMain .mg-head .mg-photo { width: 62px; height: 82px; margin: 10px 0 10px 10px; font-size: 1.5rem; outline-offset: 3px; }
+    #appMain .mg-info { padding: 8px 12px; }
+    #appMain .mg-rank, #appMain .mg-acc { font-size: .85rem; }
+    #appMain .mg-name { font-size: 1.15rem; }
+    #appMain .mg-head .mg-name { font-size: 1.3rem; }
+    #appMain .mg-head .mg-open { gap: 0; justify-content: flex-start; }
+    #appMain .mg-head .mg-photo { margin-left: 10px; }
+    #appMain .mg-head .mg-info { flex: 1; }
+    #appMain .mg-slip, #appMain .mg-head .mg-slip { width: 28px; line-height: 28px; font-size: .9rem; }
+
+    /* Trúc giản */
+    #appMain .slips .slip { min-height: 196px; padding: 14px 3px 16px; gap: 8px; }
+    #appMain .slip b { font-size: 18px; }
+    #appMain .slip .words { font-size: 12.5px; }
+  }
+</style>
 </body>
 </html>
