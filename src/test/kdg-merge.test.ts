@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mergePortal, PERMISSIONS, canManage, type Member, type Petition, type Portal } from "@/lib/kdg-model";
+import { mergePortal, PERMISSIONS, canManage, type Member, type Petition, type Portal, youtubeId } from "@/lib/kdg-model";
 
 const member = (code: string, role: string, extra: Partial<Member> = {}): Member => ({
   code,
@@ -207,5 +207,30 @@ describe("what a save may change", () => {
     const added = member("QD-0004", "member");
     const next = mergePortal(stored(), withMembers([master, admin, plain, added, added]), master);
     expect(next.members.filter(m => m.code === "QD-0004")).toHaveLength(1);
+  });
+  it("keeps only YouTube songs in the playlist and lets only the music permission change it", () => {
+    const playlist = [
+      { id: "t1", title: "Khánh lễ", artist: "", url: "https://youtu.be/dQw4w9WgXcQ", occasion: "Khánh lễ" },
+      { id: "t2", title: "Tệp lạ", artist: "", url: "https://example.com/a.mp3", occasion: "" },
+      { id: "t3", title: "Giả mạo", artist: "", url: "https://evil.example/youtube.com/watch?v=dQw4w9WgXcQ", occasion: "" },
+    ];
+    expect(mergePortal(stored(), { ...stored(), playlist }, plain).playlist).toBeUndefined();
+    const saved = mergePortal(stored(), { ...stored(), playlist }, master).playlist;
+    expect(saved?.map((t) => t.id)).toEqual(["t1"]);
+    expect(youtubeId("https://www.youtube.com/watch?v=2arY-tXkvCk")).toBe("2arY-tXkvCk");
+    expect(youtubeId("https://www.youtube.com/watch?list=x&v=2arY-tXkvCk&t=3")).toBe("2arY-tXkvCk");
+    expect(youtubeId("javascript:alert(1)")).toBe("");
+  });
+  it("lets those who post announcements keep the house calendar, with real dates only", () => {
+    const activities = [
+      { id: "a1", kind: "Hoạt động", title: "Dạ yến", date: "2027-01-09", note: "", image: "javascript:alert(1)" },
+      { id: "a2", kind: "Hoạt động", title: "Sai ngày", date: "09.01.2027", note: "", image: "" },
+    ];
+    expect(mergePortal(stored(), { ...stored(), activities }, plain).activities).toBeUndefined();
+    const poster = { ...plain, role: "bqt", permissions: ["announcements"] };
+    const saved = mergePortal(stored(), { ...stored(), activities }, poster).activities;
+    expect(saved).toEqual([{ id: "a1", kind: "Hoạt động", title: "Dạ yến", date: "2027-01-09", note: "", image: "" }]);
+    const musicOnly = { ...plain, role: "bqt", permissions: ["music"] };
+    expect(mergePortal(stored(), { ...stored(), activities }, musicOnly).activities).toBeUndefined();
   });
 });

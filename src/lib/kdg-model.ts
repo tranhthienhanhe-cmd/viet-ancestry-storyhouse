@@ -53,6 +53,10 @@ export type LogEntry = { id: string; time: string; actor: string; action: string
 type Music = { title: string; artist: string; url: string };
 type Rule = { num: string; title: string; content: string };
 export type Memory = { id: string; title: string; date: string; image: string; note: string };
+/** One song in the house playlist; `occasion` says when it is meant to be played. */
+export type Track = { id: string; title: string; artist: string; url: string; occasion: string };
+/** An entry in the house calendar: an activity, a greeting or an avatar and cover theme. */
+export type Activity = { id: string; kind: string; title: string; date: string; note: string; image: string };
 export type Portal = {
   members: Member[];
   announcements: Announcement[];
@@ -62,6 +66,8 @@ export type Portal = {
   extraRules: Rule[];
   rules?: Rule[];
   memories?: Memory[];
+  playlist?: Track[];
+  activities?: Activity[];
 };
 type RosterRow = { rank: string; title: string; account: string };
 export type Content = {
@@ -189,6 +195,28 @@ function toMemory(v: unknown): Memory | null {
   return { id, title, date: str(v["date"], 20), image: pictureUrl(v["image"]), note: str(v["note"], 1000) };
 }
 
+/** A song is kept only when its address is a YouTube link, so the page never plays anything else. */
+export const youtubeId = (url: string) =>
+  /^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(url)?.[1] ?? "";
+
+function toTrack(v: unknown): Track | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 40);
+  const title = str(v["title"], 200);
+  const url = str(v["url"], 500);
+  if (!id || !title || !youtubeId(url)) return null;
+  return { id, title, artist: str(v["artist"], 200), url, occasion: str(v["occasion"], 60) };
+}
+
+function toActivity(v: unknown): Activity | null {
+  if (!isRec(v)) return null;
+  const id = str(v["id"], 40);
+  const title = str(v["title"], 200);
+  const date = str(v["date"], 10);
+  if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return { id, kind: str(v["kind"], 60), title, date, note: str(v["note"], 1500), image: pictureUrl(v["image"]) };
+}
+
 export function toPortal(v: unknown): Portal {
   const r = isRec(v) ? v : {};
   const music = isRec(r["music"]) ? r["music"] : {};
@@ -205,6 +233,8 @@ export function toPortal(v: unknown): Portal {
     extraRules: arr(r["extraRules"]).map(toRule).filter(notNull).slice(0, 100),
     ...(Array.isArray(r["rules"]) ? { rules: arr(r["rules"]).map(toRule).filter(notNull).slice(0, 100) } : {}),
     ...(Array.isArray(r["memories"]) ? { memories: arr(r["memories"]).map(toMemory).filter(notNull).slice(0, 200) } : {}),
+    ...(Array.isArray(r["playlist"]) ? { playlist: arr(r["playlist"]).map(toTrack).filter(notNull).slice(0, 60) } : {}),
+    ...(Array.isArray(r["activities"]) ? { activities: arr(r["activities"]).map(toActivity).filter(notNull).slice(0, 300) } : {}),
   };
 }
 
@@ -349,7 +379,12 @@ export function mergePortal(stored: Portal, incomingRaw: unknown, actor: Member 
       }
     }
     if (canManage(actor, "announcements")) next.announcements = incoming.announcements;
-    if (canManage(actor, "music")) next.music = incoming.music;
+    if (canManage(actor, "music")) {
+      next.music = incoming.music;
+      if (incoming.playlist) next.playlist = incoming.playlist;
+    }
+    // The house calendar belongs with announcements: whoever may post those keeps it.
+    if (canManage(actor, "announcements") && incoming.activities) next.activities = incoming.activities;
     if (canManage(actor, "rules")) {
       next.extraRules = incoming.extraRules;
       if (incoming.rules) next.rules = incoming.rules;

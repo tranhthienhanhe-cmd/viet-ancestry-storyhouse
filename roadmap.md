@@ -25,10 +25,15 @@ Theo tài liệu yêu cầu website (bản đọc 30.12):
 - [x] Gia khúc: quản trị viên dán link YouTube, chỉ phát tiếng (không hiện video), phát liên tục khi chuyển trang và tự lặp lại
 
 Chưa làm (tài liệu ghi là tùy chọn hoặc cần người dùng quyết định):
-- [ ] Danh sách nhạc riêng cho gia niên, khánh lễ — chờ người dùng muốn thêm
+- [x] Danh sách nhạc riêng cho gia niên, khánh lễ
 - [ ] Tông nền đen – chữ vàng kim trong tài liệu khác với thiết kế đỏ son nền giấy đang dùng — giữ thiết kế hiện tại cho tới khi người dùng yêu cầu đổi
 
 Bảo mật theo mục XV của tài liệu:
 - [x] Tạm khóa khi nhập sai mật khẩu 5 lần, buộc thay mật khẩu ban đầu, văn thư riêng tư, lịch sử chi tiết, mục Bảo mật cho Gia chủ
 
 - [x] Tối ưu giao diện trên iPhone, Android, máy tính bảng và máy tính (vùng tai thỏ, ô nhập không tự phóng to, nút đủ lớn để chạm, xoay ngang)
+
+Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguyên màu):
+- [x] Lịch sự kiện & hoạt động ở Gia môn lệ: hoạt động sắp diễn ra, chúc mừng gia niên, chủ đề avatar – ảnh bìa theo dịp; hiện ở trang chủ
+- [x] Hiệu ứng hoa rơi, ánh đèn lồng, sương mờ, chuyển cảnh nhẹ; có công tắc bật/tắt
+- [ ] Gia quy thập điều: tài liệu chỉ có tên mười điều, chưa có nội dung chính thức — chờ người dùng gửi bản đầy đủ (đang dùng bản bảy điều)

@@ -1074,6 +1074,7 @@ window.kdgApi = (() => {
           <i data-lucide="external-link" class="w-3.5 h-3.5"></i> YT
         </a>
       </div>
+      <div id="kdgPlaylistBox" class="kdg-playlist"></div>
       <div class="mt-2 text-[10px] text-ivory/50" id="musicStatusText">Sẵn sàng</div>
     </div>
 
@@ -1747,6 +1748,7 @@ window.kdgApi = (() => {
       musicExpanded = !musicExpanded;
       document.getElementById('musicExpanded').classList.toggle('hidden', !musicExpanded);
       document.getElementById('musicCompactBtn').classList.toggle('hidden', musicExpanded);
+      syncFloatingMusic();
     }
 
     function toggleMusicPlay() {
@@ -1807,7 +1809,7 @@ window.kdgApi = (() => {
 
     function syncFloatingMusic() {
       const widget = document.getElementById('musicPlayerWidget');
-      if (widget) widget.style.display = currentView === 'home' ? 'none' : '';
+      if (widget) widget.style.display = currentView === 'home' && !musicExpanded ? 'none' : '';
     }
 
     function spawnHeroDust() {
@@ -2254,7 +2256,9 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 /* Đồng hồ đếm ngược tự cập nhật */
 setInterval(() => { if (currentView === 'events' && !editing) { const s = $('countdownBox'); if (!s) return; const t = document.createElement('div'); t.innerHTML = renderEvents(); const n = t.querySelector('#countdownBox'); if (n) s.innerHTML = n.innerHTML; } }, 30000);
 
-window.kdgSys = { setMusic: (music) => { if (music?.url && db.track?.url !== music.url) { const was = isPlayingMusic; bgm.pause(); $('ytBox')?.remove(); loaded = false; isPlayingMusic = false; db.track = { title:music.title, url:music.url }; syncMusic(); if (was) toggleMusicPlay(); } }, setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
+let lastShared = null, localPick = false;
+const kdgSwitchTrack = (t, play) => { const was = isPlayingMusic || play; bgm.pause(); $('ytBox')?.remove(); loaded = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); if (was) toggleMusicPlay(); };
+window.kdgSys = { setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
 window.kdg = { events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
 if (VIEWS.includes(location.hash.slice(1))) currentView = location.hash.slice(1);
 applyMembers(); renderAll(); listen();
@@ -2555,7 +2559,7 @@ if (hosted) (async () => {
   let state = loadState();
   const api = window.kdgApi;
   const cache = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} };
-  const shared = () => ({ members: state.members, announcements: state.announcements, petitions: state.petitions, auditLog: state.auditLog, music: state.music, extraRules: state.extraRules || [], ...(state.rules ? { rules: state.rules } : {}), ...(state.memories ? { memories: state.memories } : {}) });
+  const shared = () => ({ members: state.members, announcements: state.announcements, petitions: state.petitions, auditLog: state.auditLog, music: state.music, extraRules: state.extraRules || [], ...(state.rules ? { rules: state.rules } : {}), ...(state.memories ? { memories: state.memories } : {}), ...(state.playlist ? { playlist: state.playlist } : {}), ...(state.activities ? { activities: state.activities } : {}) });
   const redrawPage = () => { if (typeof renderAll === 'function') renderAll(); renderEnhancedViews(); };
   const originalRules = JSON.parse(JSON.stringify(GIA_DIEN.rules));
   function applyExtraRules() {
@@ -3153,6 +3157,7 @@ if (hosted) (async () => {
         ['Gia quy và Gia khúc', 'Mục Gia quy & Gia khúc → tu đính từng điều, thêm điều mới, hoặc đổi bài nhạc bằng liên kết YouTube.'],
         ['Nội dung, hình ảnh và kỷ niệm', 'Mục Nội dung website → Sửa trang để bấm thẳng vào chữ, ảnh cần đổi. Kỷ niệm chung được thêm ở cuối trang Gia môn lệ.'],
         ['Bảo mật', 'Chỉ Gia chủ: mục Bảo mật cho biết tài khoản nào còn mật khẩu ban đầu, đang đăng nhập trên mấy thiết bị hoặc đang bị tạm khóa vì nhập sai. Tại đó đặt mật khẩu mới, đăng xuất thiết bị hoặc gỡ tạm khóa.'],
+        ['Lịch gia môn và danh sách nhạc', 'Trang Gia môn lệ → Lịch sự kiện & hoạt động: người có quyền Thông báo thêm hoạt động sắp diễn ra, lời chúc gia niên, chủ đề avatar – ảnh bìa theo dịp. Mục Gia quy & Gia khúc → Danh sách nhạc theo dịp để thêm nhạc cho gia niên, khánh lễ.'],
         ['Sao lưu', 'Mục Sao lưu → tải tệp sao lưu định kỳ. Tệp không chứa mật khẩu. Khôi phục chỉ thay nội dung website.'],
         ['Lịch sử', 'Mục Lịch sử ghi lại người thực hiện và thời gian của mọi thao tác quản trị.']
       ].filter(([k]) => isMaster() || (k !== 'Phân quyền Ban Quản Trị' && k !== 'Bảo mật'));
@@ -3237,6 +3242,18 @@ if (hosted) (async () => {
           <p class="text-[11px] text-[#260808]/70">Chỉ cần dán liên kết, không cần tải tệp. Web chỉ phát tiếng, không hiện video; nhạc tiếp tục khi chuyển trang và tự phát lại khi hết bài.</p>
           <button type="submit" class="btn-crimson px-4 py-1.5 text-xs font-bold">Lưu Gia khúc</button>
         </form>
+        <section class="kdg-admin-card">
+          <h3>Danh sách nhạc theo dịp</h3>
+          <p>Nhạc dành cho gia niên, khánh lễ và hoạt động đặc biệt. Nhân gia chọn nghe trong trình phát; bấm “Đặt làm Gia khúc” để mọi người cùng nghe bài đó.</p>
+          <form onsubmit="kdgPortal.adminAddTrack(event)" class="kdg-track-form">
+            <label>Tên bài<input name="title" required maxlength="200" class="input-paper w-full px-3 py-2 text-xs" /></label>
+            <label>Thể hiện<input name="artist" maxlength="200" class="input-paper w-full px-3 py-2 text-xs" /></label>
+            <label>Dịp<select name="occasion" class="input-paper w-full px-3 py-2 text-xs">${TRACK_OCCASIONS.map((o) => `<option>${esc(o)}</option>`).join('')}</select></label>
+            <label class="kdg-track-wide">Liên kết YouTube<input name="url" required placeholder="https://www.youtube.com/watch?v=..." class="input-paper w-full px-3 py-2 text-xs" /></label>
+            <button type="submit" class="btn-crimson px-4 py-1.5 text-xs font-bold">Thêm vào danh sách</button>
+          </form>
+          <ul class="kdg-track-list">${(state.playlist || []).map((t) => `<li><div><strong>${esc(t.title)}</strong><small>${esc([t.occasion, t.artist].filter(Boolean).join(' · '))}</small></div><div class="kdg-track-acts"><button type="button" class="btn-outline-dark px-3 py-1 text-[11px]" onclick="kdgPortal.adminUseTrack('${esc(t.id)}')">Đặt làm Gia khúc</button><button type="button" class="kdg-pf-clear" onclick="kdgPortal.adminRemoveTrack('${esc(t.id)}')">Gỡ ${esc(t.title)}</button></div></li>`).join('') || '<li class="kdg-track-empty">Chưa có bài nào trong danh sách.</li>'}</ul>
+        </section>
       `;
       if (allowed('rules')) body += `<section class="kdg-admin-card"><h3>Gia quy thất điều · Bản hiện hành</h3><p>Bảy điều: Tôn ti hữu tự; Đồng tâm thủ gia; Hữu sự trình báo; Nguyệt kỳ thanh lọc; Nội sự cẩn mật; Công minh chấp quy; Khứ lưu tùy nguyện.</p><p>Sử dụng nội dung bản Gia Điển đã cung cấp. Bạn có thể tu đính từng điều bên dưới; thay đổi được lưu chung.</p></section>${GIA_DIEN.rules.map((r,i) => `<form class="kdg-admin-card" onsubmit="kdgPortal.saveRule(event,${i})"><h3>Điều ${esc(r.num)}</h3><div class="kdg-admin-filter"><label class="kdg-admin-label">Số thứ tự<input name="num" required value="${esc(r.num)}" class="input-paper w-full p-2"></label><label class="kdg-admin-label">Tiêu đề<input name="title" required value="${esc(r.title)}" class="input-paper w-full p-2"></label></div><label class="kdg-admin-label">Nội dung<textarea name="content" rows="5" required class="input-paper w-full p-2">${esc(r.content)}</textarea></label><div class="flex flex-wrap gap-2"><button class="btn-crimson px-3 py-2 text-xs">Lưu điều quy</button><button type="button" class="btn-outline-dark px-3 py-2 text-xs" onclick="kdgPortal.removeRule(${i})">Gỡ điều quy</button></div></form>`).join('')}<form class="kdg-admin-card" onsubmit="kdgPortal.adminAddRule(event)"><h3>Bổ sung điều quy</h3><input name="num" required placeholder="Số thứ tự" class="input-paper w-full p-2"><input name="title" required placeholder="Tiêu đề" class="input-paper w-full p-2"><textarea name="content" required rows="3" placeholder="Nội dung chính thức" class="input-paper w-full p-2"></textarea><button class="btn-crimson px-4 py-2 text-xs">Thêm điều quy</button></form>`;
     } else if (t === 'logs') {
@@ -3403,6 +3420,8 @@ if (hosted) (async () => {
         <div class="kdg-home-kicker"><span class="font-han">公告</span> · Thông báo mới nhất</div>
         ${news.map((a) => `<button type="button" class="kdg-home-item" onclick="kdgPortal.openAnnouncements()"><span class="kdg-badge kdg-badge-gold">${esc(a.category)}</span><strong>${esc(a.title)}</strong><small>${esc(a.date)}</small></button>`).join('') || '<p class="kdg-home-empty">Chưa có thông báo nào.</p>'}
         ${mine.length ? `<div class="kdg-home-kicker kdg-home-kicker-2">Tin dành cho bạn</div>${mine.map((p) => `<button type="button" class="kdg-home-item" onclick="navigate('petitions')"><span class="${statusBadgeClass(p.status)}">${esc(p.status)}</span><strong>${esc(p.type)}</strong><small>${esc(p.reviewTime || p.dateSubmitted)}</small></button>`).join('')}` : ''}
+        <div class="kdg-home-kicker kdg-home-kicker-2"><span class="font-han">家門曆</span> · Sắp diễn ra</div>
+        ${upcomingActivities(2).map((a) => `<button type="button" class="kdg-home-item" onclick="navigate('events')"><span class="kdg-badge kdg-badge-gold">${esc(a.kind)}</span><strong>${esc(a.title)}</strong><small>${esc(dmy(a.date))}</small></button>`).join('')}
         <button type="button" class="kdg-home-more" onclick="kdgPortal.openAnnouncements()">Xem tất cả thông báo</button>
       </div>
       <div class="kdg-home-doors">
@@ -3685,9 +3704,165 @@ if (hosted) (async () => {
     injectRosterEnhancements();
   }
 
+
+  /* ---- Lịch gia môn, danh sách nhạc theo dịp và hiệu ứng ---- */
+  const TRACK_OCCASIONS = ['Gia niên', 'Khánh lễ', 'Hoạt động đặc biệt', 'Thường nhật'];
+  const ACTIVITY_KINDS = ['Hoạt động & Sự kiện', 'Chúc mừng gia niên', 'Chủ đề avatar & ảnh bìa', 'Dấu mốc gia môn'];
+  const todayYmd = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const dmy = (ymd) => ymd.slice(8, 10) + '.' + ymd.slice(5, 7) + '.' + ymd.slice(0, 4);
+  const isYoutube = (url) => /^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}/.test(url);
+  const nextNinth = () => { const t = todayYmd(); let y = +t.slice(0, 4), m = +t.slice(5, 7); if (+t.slice(8, 10) > 9) { m++; if (m > 12) { m = 1; y++; } } return y + '-' + String(m).padStart(2, '0') + '-09'; };
+  const ninthOf = (ym) => ({ id: 'ninth-' + ym, kind: 'Gia niên', title: 'Đồng khánh nguyệt kỳ — ngày kỷ niệm gia môn', date: ym + '-09', note: 'Mùng 09 hằng tháng: toàn gia cùng ôn lại ngày khai lập.', image: '', fixed: true });
+  function upcomingActivities(n) {
+    const t = todayYmd();
+    return [...(state.activities || []).filter((a) => a.date >= t), ninthOf(nextNinth().slice(0, 7))].sort((a, b) => a.date.localeCompare(b.date)).slice(0, n);
+  }
+
+  function injectCalendar() {
+    const main = document.getElementById('appMain');
+    if (!main || currentView !== 'events' || document.getElementById('kdgCalendarBox')) return;
+    const anchor = main.querySelector('#countdownBox');
+    if (!anchor) return;
+    const canEdit = allowed('announcements');
+    const today = todayYmd();
+    const ym = /^\d{4}-\d{2}$/.test(state.calMonth || '') ? state.calMonth : today.slice(0, 7);
+    const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    const days = new Date(y, m, 0).getDate();
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    const inMonth = [...(state.activities || []).filter((a) => a.date.slice(0, 7) === ym), ninthOf(ym)].sort((a, b) => a.date.localeCompare(b.date));
+    const byDay = {};
+    for (const a of inMonth) (byDay[+a.date.slice(8, 10)] = byDay[+a.date.slice(8, 10)] || []).push(a);
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="kdg-cal-pad"></span>');
+    for (let d = 1; d <= days; d++) {
+      const ymd = ym + '-' + String(d).padStart(2, '0');
+      const list = byDay[d] || [];
+      cells.push(`<span class="kdg-cal-day${list.length ? ' has-event' : ''}${d === 9 ? ' is-nine' : ''}${ymd === today ? ' is-today' : ''}"${list.length ? ` title="${esc(list.map((a) => a.title).join(' · '))}"` : ''}${ymd === today ? ' aria-current="date"' : ''}>${d}${list.length ? `<i aria-hidden="true"></i><span class="sr-only"> — ${esc(list.map((a) => a.title).join('; '))}</span>` : ''}</span>`);
+    }
+    const item = (a) => `<li class="kdg-act"><div class="kdg-act-date"><strong>${a.date.slice(8, 10)}</strong><small>Tháng ${+a.date.slice(5, 7)}</small></div><div class="kdg-act-body"><span class="kdg-badge kdg-badge-gold">${esc(a.kind)}</span><h4>${esc(a.title)}</h4>${a.note ? `<p>${esc(a.note)}</p>` : ''}${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.title)}" loading="lazy">` : ''}${canEdit && !a.fixed ? `<button type="button" class="kdg-pf-clear" onclick="kdgPortal.removeActivity('${esc(a.id)}')">Gỡ ${esc(a.title)}</button>` : ''}</div></li>`;
+    const soon = upcomingActivities(4);
+    const sec = document.createElement('section');
+    sec.id = 'kdgCalendarBox';
+    sec.className = 'surface-paper frame-gold p-6 sm:p-8 space-y-5';
+    sec.innerHTML = `
+      <div class="border-b hairline pb-3">
+        <div class="font-han text-xs tracking-[0.2em] text-crimson">家門曆 · LỊCH GIA MÔN</div>
+        <h2 class="text-2xl font-bold text-maroon">Lịch sự kiện &amp; hoạt động</h2>
+        <p class="text-sm text-[#260808]/75 mt-1">Hoạt động sắp diễn ra, lời chúc gia niên và chủ đề avatar – ảnh bìa theo từng dịp.</p>
+      </div>
+      <div class="kdg-cal-layout">
+        <div class="kdg-cal">
+          <div class="kdg-cal-head">
+            <button type="button" class="btn-outline-dark px-3 py-1 text-xs" onclick="kdgPortal.calMove(-1)" aria-label="Tháng trước">‹</button>
+            <strong>Tháng ${m} · ${y}</strong>
+            <button type="button" class="btn-outline-dark px-3 py-1 text-xs" onclick="kdgPortal.calMove(1)" aria-label="Tháng sau">›</button>
+          </div>
+          <div class="kdg-cal-grid" role="group" aria-label="Lịch tháng ${m} năm ${y}">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => `<b>${d}</b>`).join('')}${cells.join('')}</div>
+          <p class="kdg-cal-note"><i aria-hidden="true"></i> Ngày có hoạt động · số đỏ là mùng 09, ngày kỷ niệm gia môn</p>
+        </div>
+        <div class="kdg-cal-lists">
+          <h3>Sắp diễn ra</h3>
+          <ul class="kdg-act-list">${soon.map(item).join('')}</ul>
+          <h3>Trong tháng ${m} · ${y}</h3>
+          <ul class="kdg-act-list">${inMonth.map(item).join('')}</ul>
+        </div>
+      </div>
+      ${canEdit ? `<form onsubmit="kdgPortal.addActivity(event)" class="kdg-memory-form">
+        <label>Tên hoạt động<input name="title" required maxlength="200" class="input-paper w-full px-3 py-2 text-sm" /></label>
+        <label>Ngày<input name="date" type="date" required class="input-paper w-full px-3 py-2 text-sm" /></label>
+        <label class="kdg-memory-wide">Loại<select name="kind" class="input-paper w-full px-3 py-2 text-sm">${ACTIVITY_KINDS.map((k) => `<option>${esc(k)}</option>`).join('')}</select></label>
+        <label class="kdg-memory-wide">Nội dung<textarea name="note" rows="2" maxlength="1500" class="input-paper w-full px-3 py-2 text-sm"></textarea></label>
+        <div class="kdg-memory-wide kdg-pf-pick"><img data-preview="image" class="kdg-pf-thumb kdg-pf-thumb-cover" src="" alt="Ảnh hoạt động đang chọn" hidden><input type="hidden" name="image" value="" /><label class="kdg-pf-pickbtn">Chọn ảnh<input type="file" accept="image/*" class="sr-only" aria-label="Chọn ảnh hoạt động" onchange="kdgPortal.pickProfileImage(this, 'image')"></label><button type="button" class="kdg-pf-clear" data-clear="image" onclick="kdgPortal.clearProfileImage(this, 'image')" hidden>Gỡ ảnh</button><button type="submit" class="btn-crimson px-5 py-2 text-xs font-bold">Thêm vào lịch</button></div>
+      </form>` : ''}`;
+    anchor.after(sec);
+  }
+  function calMove(step) {
+    const ym = /^\d{4}-\d{2}$/.test(state.calMonth || '') ? state.calMonth : todayYmd().slice(0, 7);
+    const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + step, 1);
+    state.calMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    renderEnhancedViews();
+  }
+  function addActivity(e) {
+    e.preventDefault();
+    if (!allowed('announcements')) return;
+    const fd = new FormData(e.target);
+    const title = String(fd.get('title')).trim(), date = String(fd.get('date'));
+    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Hãy điền tên và ngày của hoạt động.'); return; }
+    state.activities = [...(state.activities || []), { id: 'act-' + Date.now().toString(36), kind: String(fd.get('kind')), title, date, note: String(fd.get('note')).trim(), image: String(fd.get('image') || '') }];
+    state.calMonth = date.slice(0, 7);
+    save(); toast('Đang lưu vào lịch gia môn...');
+    renderEnhancedViews();
+  }
+  function removeActivity(id) {
+    if (!allowed('announcements') || !confirm('Gỡ mục này khỏi lịch gia môn?')) return;
+    state.activities = (state.activities || []).filter((a) => a.id !== id);
+    save(); toast('Đang gỡ khỏi lịch...');
+    renderEnhancedViews();
+  }
+
+  function adminAddTrack(e) {
+    e.preventDefault();
+    if (!allowed('music')) return;
+    const fd = new FormData(e.target);
+    const title = String(fd.get('title')).trim(), url = String(fd.get('url')).trim();
+    if (!title || !isYoutube(url)) { toast('Hãy dán đúng liên kết bài nhạc trên YouTube.'); return; }
+    state.playlist = [...(state.playlist || []), { id: 'trk-' + Date.now().toString(36), title, artist: String(fd.get('artist')).trim(), url, occasion: String(fd.get('occasion')) }];
+    save(); toast('Đang thêm bài vào danh sách nhạc...');
+    openAdmin('rules');
+  }
+  function adminRemoveTrack(id) {
+    if (!allowed('music') || !confirm('Gỡ bài này khỏi danh sách nhạc?')) return;
+    state.playlist = (state.playlist || []).filter((t) => t.id !== id);
+    save(); toast('Đang gỡ bài khỏi danh sách...');
+    openAdmin('rules');
+  }
+  function adminUseTrack(id) {
+    const t = (state.playlist || []).find((x) => x.id === id);
+    if (!t || !allowed('music')) return;
+    state.music = { title: t.title, artist: t.artist, url: t.url };
+    save(); toast('Đang đặt bài này làm Gia khúc chung...');
+    window.kdgSys?.setMusic?.(state.music);
+    openAdmin('rules');
+  }
+  function playTrack(id) {
+    const t = id === 'main' ? state.music : (state.playlist || []).find((x) => x.id === id);
+    if (!t) return;
+    window.kdgSys?.pick?.({ title: t.title, url: t.url });
+    renderPlaylistBox();
+  }
+  function renderPlaylistBox() {
+    const box = document.getElementById('kdgPlaylistBox');
+    if (!box) return;
+    const now = window.kdgSys?.current?.() || '';
+    const rows = [{ id: 'main', title: state.music.title, occasion: 'Gia khúc', url: state.music.url }, ...(state.playlist || [])];
+    box.innerHTML = `${rows.length > 1 ? `<div class="kdg-playlist-title">Danh sách nhạc theo dịp</div><ul>${rows.map((t) => `<li><button type="button" aria-pressed="${t.url === now}" onclick="kdgPortal.playTrack('${esc(t.id)}')"><span>${esc(t.title)}</span><small>${esc(t.occasion || 'Thường nhật')}</small></button></li>`).join('')}</ul>` : ''}
+      <button type="button" class="kdg-fx-toggle" aria-pressed="${!fxOff()}" onclick="kdgPortal.toggleFx()">Hiệu ứng hoa rơi, ánh đèn, sương mờ: ${fxOff() ? 'Tắt' : 'Bật'}</button>`;
+  }
+
+  const fxOff = () => { try { return localStorage.getItem('kdg_fx_off') === '1'; } catch (e) { return false; } };
+  function applyFx() { document.documentElement.classList.toggle('kdg-fx-off', fxOff()); }
+  function toggleFx() {
+    try { if (fxOff()) localStorage.removeItem('kdg_fx_off'); else localStorage.setItem('kdg_fx_off', '1'); } catch (e) { /* bỏ qua */ }
+    applyFx(); renderPlaylistBox();
+  }
+  /* Đèn lồng và sương mờ trên ảnh bìa trang chủ */
+  function injectHeroFx() {
+    const main = document.getElementById('appMain');
+    if (!main || currentView !== 'home') return;
+    const hero = main.querySelector('.view-enter > section.hero-scope');
+    if (!hero || hero.querySelector('.kdg-hero-fx')) return;
+    hero.querySelector('#heroGuqinPlayer')?.insertAdjacentHTML('beforeend', '<button type="button" class="kdg-hero-list" onclick="kdgPortal.openPlayer()">Danh sách nhạc · Hiệu ứng</button>');
+    hero.insertAdjacentHTML('beforeend', '<div class="kdg-hero-fx" aria-hidden="true"><div class="kdg-mist kdg-mist-a"></div><div class="kdg-mist kdg-mist-b"></div><div class="kdg-lamp-glow"></div><div class="kdg-lantern kdg-lantern-a"><i></i></div><div class="kdg-lantern kdg-lantern-b"><i></i></div></div>');
+  }
+  function openPlayer() {
+    if (document.getElementById('musicExpanded')?.classList.contains('hidden')) toggleMusicPanel();
+    renderPlaylistBox();
+  }
+  applyFx();
+
   function renderEnhancedViews() {
     syncHeaderUI();
-    ['kdgHomePortalStrip', 'kdgRosterPortalBox', 'kdgRuleAckBox', 'kdgPortalPetBox', 'kdgMemoriesBox'].forEach((id) => {
+    ['kdgHomePortalStrip', 'kdgRosterPortalBox', 'kdgRuleAckBox', 'kdgPortalPetBox', 'kdgMemoriesBox', 'kdgCalendarBox'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
@@ -3695,7 +3870,10 @@ if (hosted) (async () => {
     injectRosterEnhancements();
     injectRulesAck();
     injectPetitionsEnhancement();
+    injectCalendar();
     injectMemories();
+    injectHeroFx();
+    renderPlaylistBox();
   }
 
   // Hook into existing renderAll() safely
@@ -3729,7 +3907,7 @@ if (hosted) (async () => {
     handleRecover,
     logout,
     openProfile,
-    saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory,
+    saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory, calMove, addActivity, removeActivity, adminAddTrack, adminRemoveTrack, adminUseTrack, playTrack, toggleFx, openPlayer,
     promptChangePw, securityAct, securityPw,
     openAnnouncements,
     addAnnouncement,
@@ -4259,6 +4437,94 @@ body > * { flex: 0 0 auto; }
     .kdg-data-table { font-size: 13px; }
   }
 </style>
+<style id="kdg-effects">
+  /* Hiệu ứng theo tài liệu: hoa rơi, ánh đèn, sương mờ, chuyển cảnh nhẹ. Giữ nguyên bảng màu hiện có. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.kdg-fx-off) #subtlePetalsCanvas { display: block !important; opacity: .55; }
+    .view-enter { animation: kdgViewIn .5s ease-out both; }
+    html:not(.kdg-fx-off) .kdg-lantern { animation: kdgSway 5.5s ease-in-out infinite alternate; }
+    html:not(.kdg-fx-off) .kdg-lantern-b { animation-duration: 6.8s; animation-delay: -2s; }
+    html:not(.kdg-fx-off) .kdg-lantern i { animation: kdgFlicker 3.4s ease-in-out infinite; }
+    html:not(.kdg-fx-off) .kdg-lamp-glow { animation: kdgFlicker 4.6s ease-in-out infinite; }
+    html:not(.kdg-fx-off) .kdg-mist-a { animation: kdgMist 28s ease-in-out infinite alternate; }
+    html:not(.kdg-fx-off) .kdg-mist-b { animation: kdgMist 38s ease-in-out infinite alternate-reverse; }
+  }
+  @keyframes kdgViewIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes kdgSway { from { transform: rotate(-3.5deg); } to { transform: rotate(3.5deg); } }
+  @keyframes kdgFlicker { 0%, 100% { opacity: 1; } 42% { opacity: .82; } 58% { opacity: .94; } 76% { opacity: .78; } }
+  @keyframes kdgMist { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
+
+  .kdg-hero-fx { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
+  html.kdg-fx-off .kdg-hero-fx { display: none; }
+  .kdg-mist { position: absolute; left: -20%; right: -20%; bottom: -12%; height: 52%; filter: blur(10px); }
+  .kdg-mist-a { background: radial-gradient(ellipse 38% 60% at 18% 72%, rgba(239, 234, 205, .17), transparent 70%), radial-gradient(ellipse 44% 56% at 62% 84%, rgba(239, 234, 205, .13), transparent 70%); }
+  .kdg-mist-b { bottom: -4%; height: 38%; background: radial-gradient(ellipse 34% 58% at 40% 70%, rgba(248, 215, 148, .10), transparent 70%), radial-gradient(ellipse 36% 60% at 88% 64%, rgba(239, 234, 205, .12), transparent 70%); }
+  .kdg-lamp-glow { position: absolute; top: -4rem; right: -2rem; width: 20rem; height: 16rem; background: radial-gradient(closest-side, rgba(248, 215, 148, .20), rgba(156, 3, 18, .10) 55%, transparent); }
+  .kdg-lantern { position: absolute; top: 0; width: 26px; padding-top: 30px; transform-origin: 50% 0; }
+  .kdg-lantern::before { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 30px; background: rgba(248, 215, 148, .7); }
+  .kdg-lantern::after { content: ''; display: block; width: 1px; height: 16px; margin: 0 auto; background: linear-gradient(#F8D794, rgba(248, 215, 148, 0)); }
+  .kdg-lantern i { display: block; position: relative; width: 26px; height: 34px; border-radius: 46% / 38%; background: radial-gradient(circle at 50% 46%, #F8D794 0%, #C4161D 36%, #9C0312 68%, #350303 100%); box-shadow: 0 0 22px 7px rgba(248, 190, 110, .32); }
+  .kdg-lantern i::before, .kdg-lantern i::after { content: ''; position: absolute; left: 50%; width: 14px; height: 3px; margin-left: -7px; background: #F8D794; }
+  .kdg-lantern i::before { top: -2px; } .kdg-lantern i::after { bottom: -2px; }
+  .kdg-lantern-a { right: 1.4rem; }
+  .kdg-lantern-b { right: 4.2rem; padding-top: 14px; transform: scale(.82); }
+  .kdg-lantern-b::before { height: 14px; }
+  @media (min-width: 1024px) {
+    .kdg-lantern-a { right: auto; left: calc(58.333% - 3.6rem); }
+    .kdg-lantern-b { right: auto; left: calc(58.333% - 6.6rem); }
+    .kdg-lamp-glow { right: auto; left: calc(58.333% - 15rem); }
+  }
+  @media (max-width: 639px) { .kdg-lantern-a { right: .9rem; } .kdg-lantern-b { display: none; } .kdg-lamp-glow { width: 12rem; height: 10rem; } }
+
+  /* Trình phát: danh sách nhạc theo dịp và công tắc hiệu ứng */
+  .kdg-hero-list { align-self: stretch; padding: .35rem .5rem; font-size: .75rem; letter-spacing: .06em; color: rgba(248, 215, 148, .85); border-top: 1px solid rgba(248, 215, 148, .22); text-align: center; }
+  .kdg-hero-list:hover { color: #F8D794; }
+  @media (pointer: coarse) { .kdg-hero-list { min-height: 40px; } }
+  .kdg-playlist { margin-top: .75rem; }
+  .kdg-playlist-title { font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(248, 215, 148, .75); margin-bottom: .35rem; }
+  .kdg-playlist ul { display: grid; gap: 2px; max-height: 9.5rem; overflow-y: auto; overscroll-behavior: contain; margin-bottom: .6rem; }
+  .kdg-playlist li button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: .6rem; padding: .45rem .6rem; text-align: left; font-size: .8rem; color: #EFEACD; border: 1px solid rgba(248, 215, 148, .16); }
+  .kdg-playlist li button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kdg-playlist li button small { flex: none; font-size: .7rem; color: rgba(248, 215, 148, .8); }
+  .kdg-playlist li button[aria-pressed="true"] { border-color: #F8D794; color: #F8D794; background: rgba(248, 215, 148, .08); }
+  .kdg-fx-toggle { width: 100%; padding: .45rem .6rem; font-size: .75rem; text-align: left; color: rgba(239, 234, 205, .85); border: 1px solid rgba(248, 215, 148, .25); }
+  .kdg-fx-toggle[aria-pressed="true"] { color: #F8D794; }
+  @media (pointer: coarse) { .kdg-playlist li button, .kdg-fx-toggle { min-height: 40px; } }
+
+  .kdg-track-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; align-items: end; font-size: .78rem; font-weight: 700; color: #350303; }
+  .kdg-track-form label { display: grid; gap: .25rem; } .kdg-track-wide { grid-column: span 2; }
+  .kdg-track-list { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+  .kdg-track-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; padding: .6rem .75rem; border: 1px solid rgba(53, 3, 3, .2); background: #F5F1DC; }
+  .kdg-track-list li > div:first-child { display: grid; min-width: 0; } .kdg-track-list small { font-size: .78rem; color: rgba(38, 8, 8, .7); }
+  .kdg-track-acts { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; } .kdg-track-empty { font-size: .85rem; color: rgba(38, 8, 8, .6); }
+  @media (max-width: 639px) { .kdg-track-form { grid-template-columns: 1fr; } .kdg-track-wide { grid-column: auto; } }
+
+  /* Lịch gia môn */
+  .kdg-cal-layout { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+  .kdg-cal { border: 1px solid rgba(53, 3, 3, .25); background: #F5F1DC; padding: .9rem; }
+  .kdg-cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; color: #350303; }
+  .kdg-cal-head strong { font-size: 1.05rem; }
+  .kdg-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+  .kdg-cal-grid b { font-size: .72rem; font-weight: 700; color: rgba(38, 8, 8, .6); padding-bottom: .2rem; }
+  .kdg-cal-day { position: relative; display: grid; place-items: center; min-height: 2.5rem; font-size: .9rem; color: #260808; border: 1px solid rgba(53, 3, 3, .1); background: #FBF8E9; }
+  .kdg-cal-day.is-nine { color: #9C0312; font-weight: 700; }
+  .kdg-cal-day.has-event { background: rgba(156, 3, 18, .09); border-color: rgba(156, 3, 18, .35); }
+  .kdg-cal-day.is-today { outline: 2px solid #350303; outline-offset: -2px; font-weight: 700; }
+  .kdg-cal-day i, .kdg-cal-note i { width: 5px; height: 5px; border-radius: 50%; background: #9C0312; }
+  .kdg-cal-day i { position: absolute; bottom: 4px; left: 50%; margin-left: -2.5px; }
+  .kdg-cal-note { margin-top: .6rem; font-size: .78rem; color: rgba(38, 8, 8, .7); } .kdg-cal-note i { display: inline-block; margin-right: .3rem; vertical-align: middle; }
+  .kdg-cal-lists h3 { font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #9C0312; margin-bottom: .5rem; }
+  .kdg-cal-lists h3:not(:first-child) { margin-top: 1.25rem; }
+  .kdg-act-list { display: grid; gap: .6rem; list-style: none; padding: 0; margin: 0; }
+  .kdg-act { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .85rem; padding: .7rem; border: 1px solid rgba(53, 3, 3, .18); background: #FBF8E9; }
+  .kdg-act-date { display: grid; place-content: center; text-align: center; background: #350303; color: #F8D794; padding: .3rem; }
+  .kdg-act-date strong { font-size: 1.35rem; line-height: 1.1; } .kdg-act-date small { font-size: .68rem; }
+  .kdg-act-body { display: grid; gap: .3rem; justify-items: start; min-width: 0; }
+  .kdg-act-body h4 { font-size: 1rem; font-weight: 700; color: #350303; } .kdg-act-body p { font-size: .88rem; line-height: 1.55; white-space: pre-line; }
+  .kdg-act-body img { width: 100%; max-width: 20rem; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid rgba(53, 3, 3, .25); }
+  @media (max-width: 899px) { .kdg-cal-layout { grid-template-columns: 1fr; } .kdg-cal { max-width: 26rem; width: 100%; justify-self: center; } }
+</style>
+
 
 
 </body>
