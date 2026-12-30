@@ -43,3 +43,4 @@ Bổ sung theo tài liệu yêu cầu (tính năng và hiệu ứng, giữ nguy�
 - [x] Kiểm tra chữ dòng trên và dòng dưới dính nhau ở mọi trang (bắt đầu từ Gia môn lệ)
 - [x] Đổi font chữ thường sang font mềm hơn; giữ font chữ Hán, Times New Roman chỉ ở tiêu đề chính
 - [x] Cân lại màu toàn web cho nhất quán, hài hòa, dịu mắt
+- [x] Hiệu ứng động toàn web: thẻ hiện dần, đóng triện, cuộn thư, đốm sáng, sợi chỉ vàng
