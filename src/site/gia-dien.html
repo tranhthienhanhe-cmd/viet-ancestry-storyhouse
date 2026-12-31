@@ -1349,19 +1349,19 @@ window.kdgApi = (() => {
                   <div class="kdg-music-paper">
                     <img src="/img/scroll.webp" width="544" height="706" decoding="async" loading="lazy" data-key="site:scroll" alt="Tranh cổ phong phủ đệ" class="kdg-music-backdrop" />
                 <div class="home-player ${isPlayingMusic ? 'is-playing' : ''}" id="heroGuqinPlayer">
-                  <img class="qin" src="https://viet-ancestry-storyhouse.lovable.app/__l5e/assets-v1/59401e91-de44-4dbf-b896-0b2b22125ed4/co-cam-hoa-mai.webp" width="1200" height="470" decoding="async" alt="Cổ cầm thất huyền" />
-                  <div class="kdg-music-timeline"><input type="range" id="heroMusicSeek" min="0" max="100" step="0.1" value="0" aria-label="Tiến độ bài nhạc" oninput="kdgSys.seek(this.value)" disabled /></div>
-                  <div class="kdg-music-transport">
-                    <button type="button" class="kdg-skip" aria-label="Bài trước" onclick="kdgPortal.stepTrack(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M19 4 7 12l12 8Z"/></svg></button>
-                    <button type="button" onclick="toggleMusicPlay()" id="heroQinPlayBtn" aria-label="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}" aria-pressed="${isPlayingMusic}" title="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="kdg-play-symbol" d="m11 6 17 10-17 10Z"/><path class="kdg-pause-symbol" d="M9 7h5v18H9ZM19 7h5v18h-5Z"/></svg></button>
-                    <button type="button" class="kdg-skip" aria-label="Bài tiếp theo" onclick="kdgPortal.stepTrack(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4v16M5 4l12 8-12 8Z"/></svg></button>
-                  </div>
                   <div class="kdg-music-controls">
                     <div class="min-w-0">
                       <div class="font-han text-gold tracking-wider truncate">家曲 · Gia khúc</div>
                       <div id="heroMusicTitle" class="text-ivory/65 truncate">Bá Hổ Thuyết</div>
                     </div>
                     <button type="button" class="kdg-hero-more" onclick="kdgPortal.openPlayer()" aria-label="Danh sách nhạc và hiệu ứng" title="Danh sách nhạc và hiệu ứng"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                  </div>
+                  <img class="qin" src="https://viet-ancestry-storyhouse.lovable.app/__l5e/assets-v1/59401e91-de44-4dbf-b896-0b2b22125ed4/co-cam-hoa-mai.webp" width="1200" height="470" decoding="async" alt="Cổ cầm thất huyền" />
+                  <div class="kdg-music-timeline"><input type="range" id="heroMusicSeek" min="0" max="100" step="0.1" value="0" aria-label="Tiến độ bài nhạc" oninput="kdgSys.seek(this.value)" disabled /></div>
+                  <div class="kdg-music-transport">
+                    <button type="button" class="kdg-skip" aria-label="Bài trước" onclick="kdgPortal.stepTrack(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M19 4 7 12l12 8Z"/></svg></button>
+                    <button type="button" onclick="toggleMusicPlay()" id="heroQinPlayBtn" aria-label="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}" aria-pressed="${isPlayingMusic}" title="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="kdg-play-symbol" d="m11 6 17 10-17 10Z"/><path class="kdg-pause-symbol" d="M9 7h5v18H9ZM19 7h5v18h-5Z"/></svg></button>
+                    <button type="button" class="kdg-skip" aria-label="Bài tiếp theo" onclick="kdgPortal.stepTrack(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4v16M5 4l12 8-12 8Z"/></svg></button>
                   </div>
                   <div class="kdg-quote">
                     <blockquote id="heroQuote">${quoteLines(window.kdg?.quote?.() || HOME_QUOTE)}</blockquote>
