@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Đổi giao diện phát nhạc theo mẫu: đàn ngang, tiến độ vàng, nút tròn giữa và chuyển bài hai bên; kiểm tra điện thoại, máy tính bảng, laptop
+
 - [x] Thu thấp thêm khung Gia khúc chỉ trên điện thoại, giữ trải rộng toàn chiều ngang; kiểm tra ba cỡ điện thoại và giữ nguyên máy tính bảng/laptop
 
 - [x] Thu gọn đầu trang và Gia khúc trên điện thoại, làm nút nhẹ mắt; kiểm tra 320/394/430px, máy tính bảng và giữ nguyên laptop; 37 kiểm thử đạt

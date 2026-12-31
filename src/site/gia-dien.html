@@ -1358,13 +1358,22 @@ window.kdgApi = (() => {
                     <path d="M24 12V52M256 14V50" stroke="#931522" stroke-width="3"/>
                     <path class="string" d="M24 17H256"/><path class="string" d="M24 22H256"/><path class="string" d="M24 27H256"/>
                     <path class="string" d="M24 32H256"/><path class="string" d="M24 37H256"/><path class="string" d="M24 42H256"/><path class="string" d="M24 47H256"/>
+                    <g fill="none" stroke="var(--music-gold)" stroke-width=".55" opacity=".8">
+                      <path d="M29 12q13 2 24-5m-15 6 5-6m2 5 9 3M226 48q10-4 22-1m-18 0 6-6m4 6 8-7M15 17q-8 4 0 10q-8 5 1 11"/>
+                      <path d="M41 5q-4-4-5 0q-4 1 0 4q0 4 4 1q4 1 3-3q3-3-2-2ZM54 10q-3-3-4 0q-3 1 0 3q0 3 3 1q3 0 2-2q2-2-1-2ZM236 38q-4-4-5 0q-4 1 0 4q0 4 4 1q4 1 3-3q3-3-2-2Z"/>
+                    </g>
                   </svg>
-                  <div class="kdg-music-controls w-full flex items-center justify-between gap-2 text-[11px]">
+                  <div class="kdg-music-timeline"><input type="range" id="heroMusicSeek" min="0" max="100" step="0.1" value="0" aria-label="Tiến độ bài nhạc" oninput="kdgSys.seek(this.value)" disabled /></div>
+                  <div class="kdg-music-transport">
+                    <button type="button" class="kdg-skip" aria-label="Bài trước" onclick="kdgPortal.stepTrack(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M19 4 7 12l12 8Z"/></svg></button>
+                    <button type="button" onclick="toggleMusicPlay()" id="heroQinPlayBtn" aria-label="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}" aria-pressed="${isPlayingMusic}" title="${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="kdg-play-symbol" d="m11 6 17 10-17 10Z"/><path class="kdg-pause-symbol" d="M9 7h5v18H9ZM19 7h5v18h-5Z"/></svg></button>
+                    <button type="button" class="kdg-skip" aria-label="Bài tiếp theo" onclick="kdgPortal.stepTrack(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4v16M5 4l12 8-12 8Z"/></svg></button>
+                  </div>
+                  <div class="kdg-music-controls">
                     <div class="min-w-0">
-                      <div class="font-han text-gold tracking-wider truncate">拾貳 · 家曲 · 伯虎说</div>
-                      <div class="text-ivory/65 truncate">Bá Hổ Thuyết</div>
+                      <div class="font-han text-gold tracking-wider truncate">家曲 · Gia khúc</div>
+                      <div id="heroMusicTitle" class="text-ivory/65 truncate">Bá Hổ Thuyết</div>
                     </div>
-                    <button type="button" onclick="toggleMusicPlay()" id="heroQinPlayBtn" class="btn-outline-light px-3 py-1.5 text-[11px] shrink-0 whitespace-nowrap">${isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'}</button>
                     <button type="button" class="kdg-hero-more" onclick="kdgPortal.openPlayer()" aria-label="Danh sách nhạc và hiệu ứng" title="Danh sách nhạc và hiệu ứng"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
                   </div>
                   <div class="kdg-quote">
@@ -1843,7 +1852,7 @@ window.kdgApi = (() => {
       const heroQin = document.getElementById('heroGuqinPlayer');
       if (heroQin) heroQin.classList.toggle('is-playing', isPlayingMusic);
       const heroBtn = document.getElementById('heroQinPlayBtn');
-      if (heroBtn) heroBtn.textContent = isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc';
+      if (heroBtn) { heroBtn.setAttribute('aria-label', isPlayingMusic ? 'Tạm dừng' : 'Thưởng nhạc'); heroBtn.setAttribute('aria-pressed', String(isPlayingMusic)); }
     }
 
     function openModal(innerHtml) {
@@ -2162,16 +2171,32 @@ async function loadInbox() {
 const synth = toggleMusicPlay;
 const bgm = new Audio(); bgm.loop = true; bgm.volume = 1; let loaded = false;
 let musicPaused = false, musicStarting = false;
+let musicDuration = 0, musicPosition = 0;
+function syncMusicProgress() {
+  const bar = $('heroMusicSeek'); if (!bar) return;
+  const percent = musicDuration > 0 ? Math.min(100, Math.max(0, musicPosition / musicDuration * 100)) : 0;
+  bar.disabled = !(musicDuration > 0); bar.value = String(percent); bar.style?.setProperty('--progress', percent + '%');
+}
+function seekMusic(value) {
+  const percent = Number(value); if (!Number.isFinite(percent) || !(musicDuration > 0)) return;
+  musicPosition = Math.min(100, Math.max(0, percent)) / 100 * musicDuration;
+  if (ytId(db.track?.url)) ytCmd('seekTo', [musicPosition, true]); else bgm.currentTime = musicPosition;
+  syncMusicProgress();
+}
 const store = (mode, run) => new Promise((ok, no) => { const o = indexedDB.open('kdg-audio', 1); o.onupgradeneeded = () => o.result.createObjectStore('files'); o.onerror = () => no(o.error); o.onsuccess = () => { const tx = o.result.transaction('files', mode), r = run(tx.objectStore('files')); tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => no(tx.error); }; });
 const ytId = (u) => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/) || [])[1];
 function syncMusic() {
   const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
-  set('playPauseLabel', (isPlayingMusic || musicStarting) ? 'Tạm dừng' : 'Thưởng nhạc'); set('heroQinPlayBtn', (isPlayingMusic || musicStarting) ? 'Tạm dừng' : 'Thưởng nhạc');
+  set('playPauseLabel', (isPlayingMusic || musicStarting) ? 'Tạm dừng' : 'Thưởng nhạc');
+  const heroBtn = $('heroQinPlayBtn'), active = isPlayingMusic || musicStarting;
+  if (heroBtn) { heroBtn.setAttribute('aria-label', active ? 'Tạm dừng' : 'Thưởng nhạc'); heroBtn.setAttribute('title', active ? 'Tạm dừng' : 'Thưởng nhạc'); heroBtn.setAttribute('aria-pressed', String(active)); }
+  set('heroMusicTitle', db.track?.title || 'Gia khúc'); syncMusicProgress();
   set('musicStatusText', isPlayingMusic ? (db.track ? 'Đang phát: ' + db.track.title : 'Đang phát giai điệu mô phỏng (chưa có bản thu gốc)') : (musicStarting ? 'Đang mở nhạc...' : musicPaused ? 'Đã tạm dừng' : 'Sẵn sàng'));
   $('heroGuqinPlayer')?.classList.toggle('is-playing', isPlayingMusic);
   document.body.classList.toggle('kdg-playing', isPlayingMusic);
   if (ytId(db.track?.url)) document.querySelectorAll('a[href*="youtube.com/watch"][title^="Thưởng nhạc"]').forEach((a) => { a.href = db.track.url; a.title = 'Thưởng nhạc — ' + db.track.title; });
 }
+bgm.ontimeupdate = bgm.ondurationchange = () => { musicDuration = Number.isFinite(bgm.duration) ? bgm.duration : 0; musicPosition = bgm.currentTime || 0; syncMusicProgress(); };
 bgm.onplay = () => { if (musicPaused) return bgm.pause(); musicStarting = false; isPlayingMusic = true; syncMusic(); }; bgm.onpause = () => { isPlayingMusic = false; syncMusic(); };
 const ytFrame = () => $('ytBox')?.querySelector('iframe');
 const ytSend = (msg) => ytFrame()?.contentWindow?.postMessage(JSON.stringify(msg), '*');
@@ -2194,6 +2219,11 @@ window.addEventListener('message', (e) => {
   if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || e.source !== ytFrame()?.contentWindow) return;
   let d; try { d = JSON.parse(e.data); } catch (err) { return; }
   clearInterval(ytHello);
+  if (d.event === 'infoDelivery' && d.info) {
+    if (Number.isFinite(d.info.duration)) musicDuration = d.info.duration;
+    if (Number.isFinite(d.info.currentTime)) musicPosition = d.info.currentTime;
+    syncMusicProgress();
+  }
   if (d.event === 'onError') { ytClose(); musicStarting = false; isPlayingMusic = false; syncMusic(); $('musicStatusText').textContent = 'Bài này không nghe được trên web'; return toast('YouTube không cho phát bài này trên web. Quản trị viên hãy chọn liên kết khác.'); }
   if (d.event === 'onReady') {
     ytCmd('setVolume', [100]);
@@ -2375,8 +2405,8 @@ window.addEventListener('hashchange', follow);
 setInterval(() => { if (currentView === 'events' && !editing) { const s = $('countdownBox'); if (!s) return; const t = document.createElement('div'); t.innerHTML = renderEvents(); const n = t.querySelector('#countdownBox'); if (n) s.innerHTML = n.innerHTML; } }, 30000);
 
 let lastShared = null, localPick = false;
-const kdgSwitchTrack = (t, play) => { if (play) musicPaused = false; bgm.pause(); ytClose(); loaded = false; musicStarting = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); startMusic(); };
-window.kdgSys = { quote, saveQuote, editQuote, siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); else startMusic(); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
+const kdgSwitchTrack = (t, play) => { musicDuration = 0; musicPosition = 0; if (play) musicPaused = false; bgm.pause(); ytClose(); loaded = false; musicStarting = false; isPlayingMusic = false; db.track = { title: t.title, url: t.url }; syncMusic(); startMusic(); };
+window.kdgSys = { seek: seekMusic, quote, saveQuote, editQuote, siteImages, replaceImage, resetImage, shrinkImage, setMusic: (music) => { if (!music?.url) return; const changed = lastShared !== null && lastShared !== music.url; lastShared = music.url; if (localPick && !changed) return; localPick = false; if (db.track?.url !== music.url) kdgSwitchTrack(music, false); else startMusic(); }, pick: (t) => { if (!ytId(t?.url)) return; localPick = t.url !== lastShared; if (db.track?.url !== t.url || !isPlayingMusic) kdgSwitchTrack(t, true); }, current: () => db.track?.url || '', setContent: (d) => { if (setContent(d) && !editing) refresh(); } };
 window.kdg = { quote, events: () => db.events || [], photo: (a) => window.kdgPortal?.memberAvatar?.(a) || db.imgs['photo:' + a], canEdit: () => can('edit'), pickPhoto: (a) => editImage('photo:' + a) };
 currentView = viewHere(); named(currentView);
 if (PATHS[currentView] && location.hash) { try { history.replaceState(null, '', address(currentView)); } catch (e) { /* bỏ qua */ } }
@@ -3913,6 +3943,13 @@ if (hosted) (async () => {
     window.kdgSys?.pick?.({ title: t.title, url: t.url });
     renderPlaylistBox();
   }
+  function stepTrack(direction) {
+    const rows = [state.music, ...(state.playlist || [])].filter((t) => t.url);
+    if (!rows.length) return;
+    const current = rows.findIndex((t) => t.url === window.kdgSys?.current?.());
+    const index = current < 0 ? 0 : (current + direction + rows.length) % rows.length;
+    window.kdgSys?.pick?.(rows[index]); renderPlaylistBox();
+  }
   function renderPlaylistBox() {
     const box = document.getElementById('kdgPlaylistBox');
     if (!box) return;
@@ -3991,7 +4028,7 @@ if (hosted) (async () => {
     handleRecover,
     logout,
     openProfile,
-    siteImage, swapImage, saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory, calMove, addActivity, removeActivity, adminAddTrack, adminRemoveTrack, adminUseTrack, playTrack, toggleFx, openPlayer, saveQuote,
+    siteImage, swapImage, saveProfile, pickProfileImage, clearProfileImage, cancelPetition, supplementPetition, addMemory, removeMemory, calMove, addActivity, removeActivity, adminAddTrack, adminRemoveTrack, adminUseTrack, playTrack, stepTrack, toggleFx, openPlayer, saveQuote,
     promptChangePw, securityAct, securityPw,
     openAnnouncements,
     addAnnouncement,
@@ -4722,40 +4759,44 @@ body > * { flex: 0 0 auto; }
   #appMain .mg-head .mg-slip { background: #931522; color: #FAF5E7; border-left: 0; }
 </style>
 <style id="kdg-music-scroll">
-  /* Giữ khung ảnh gốc: giấy viền son và hai trục ngang trên/dưới; chỉ đổi kích thước theo thiết bị. */
-  #appMain section.hero-scope > .grid > .kdg-music-column { min-width: 0; padding: 0 !important; align-items: stretch; justify-content: stretch; }
-  #appMain .hero-scroll-frame.kdg-music-scroll { isolation: isolate; width: 100%; height: auto; min-width: 0; margin: 0; padding: 12px 10px; flex: 1; display: flex; flex-direction: column; }
-  .kdg-music-scroll::before, .kdg-music-scroll::after { z-index: 3; left: 0; right: 0; pointer-events: none; }
-  .kdg-music-scroll::before { top: 0; }
-  .kdg-music-scroll::after { bottom: 0; }
-  .kdg-music-paper { position: relative; isolation: isolate; overflow: hidden; flex: 1; min-height: 230px; padding: clamp(22px, 3vw, 36px) clamp(16px, 2vw, 26px); border: 1px solid #931522; background: #3B0B0D; display: flex; align-items: center; justify-content: center; }
-  #appMain .kdg-music-backdrop { position: absolute; z-index: -2; inset: -5px; width: calc(100% + 10px); max-width: none; height: calc(100% + 10px); object-fit: cover; object-position: 50% 43%; filter: blur(.7px); opacity: .85; pointer-events: none; }
-  .kdg-music-paper::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(27, 9, 8, .65), rgba(27, 9, 8, .5) 50%, rgba(27, 9, 8, .7)); pointer-events: none; }
-  #appMain .kdg-music-scroll .home-player { width: 100%; min-width: 0; gap: 18px; flex: none; }
   .kdg-music-scroll { --music-gold: #EBCD8F; --music-ink: #1B0908; --music-son: #931522; --music-paper: #FAF5E7; }
-  .kdg-music-scroll .qin { max-width: 480px; }
-  #appMain .kdg-music-scroll #heroQinPlayBtn { min-height: 40px; padding: 9px 18px; border: 1px solid color-mix(in srgb, var(--music-gold) 65%, transparent); border-radius: 4px; background: var(--music-son); color: var(--music-paper); font-weight: 600; letter-spacing: .04em; box-shadow: 0 2px 6px color-mix(in srgb, var(--music-ink) 30%, transparent); transition: background .2s, border-color .2s; }
-  #appMain .kdg-music-scroll .kdg-hero-more { width: 40px; min-height: 40px; border-radius: 4px; color: var(--music-gold); background: color-mix(in srgb, var(--music-ink) 60%, transparent); border: 1px solid color-mix(in srgb, var(--music-gold) 60%, transparent); transition: background .2s, border-color .2s; }
-  #appMain .kdg-music-scroll .kdg-quote button { min-height: 34px; padding: 6px 14px; border-radius: 4px; background: color-mix(in srgb, var(--music-ink) 60%, transparent); color: var(--music-gold); }
-  #appMain .kdg-music-scroll :is(#heroQinPlayBtn, .kdg-hero-more, .kdg-quote button):focus-visible { outline: 2px solid var(--music-gold); outline-offset: 3px; }
-  @media (hover: hover) { #appMain .kdg-music-scroll :is(#heroQinPlayBtn, .kdg-hero-more, .kdg-quote button):hover { background: var(--music-ink); border-color: var(--music-gold); } }
-  .kdg-music-scroll .kdg-music-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
-  .kdg-music-scroll .kdg-music-controls .truncate { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.5; }
-  .kdg-music-scroll .kdg-music-controls .text-ivory\/65 { color: #F1EAD6; }
-  .kdg-music-scroll .kdg-quote { padding-top: 14px; }
-  .kdg-music-scroll .kdg-quote p { color: #F1EAD6; font-size: 1rem; text-shadow: 0 1px 4px #1B0908; }
-  .kdg-music-scroll .kdg-quote p.font-han { color: #EBCD8F; }
-  @media (min-width: 1024px) {
-    #appMain .hero-scroll-frame.kdg-music-scroll { max-width: none; }
-    .kdg-music-paper { min-height: 23rem; padding: 24px 10px; display: flex; align-items: center; }
-    .kdg-music-scroll .kdg-music-controls { grid-template-columns: minmax(0, 1fr) auto; max-width: 230px; }
-    .kdg-music-scroll .kdg-music-controls > div { grid-column: 1 / -1; text-align: center; }
-    .kdg-music-scroll #heroQinPlayBtn { justify-self: end; }
-    .kdg-music-scroll .kdg-hero-more { justify-self: start; }
-    .kdg-music-scroll .kdg-quote p { font-size: .9rem; }
-  }
+  #appMain section.hero-scope > .grid > .kdg-music-column { min-width: 0; padding: 0 !important; align-items: stretch; justify-content: stretch; }
+  #appMain .hero-scroll-frame.kdg-music-scroll { isolation: isolate; width: 100%; height: auto; min-width: 0; margin: 0; padding: 0; flex: 1; display: flex; border: 0; background: var(--music-ink); }
+  .kdg-music-scroll::before, .kdg-music-scroll::after { display: none; }
+  .kdg-music-paper { position: relative; isolation: isolate; overflow: hidden; flex: 1; padding: 30px 22px; background: var(--music-ink); display: flex; align-items: center; justify-content: center; }
+  #appMain .kdg-music-backdrop { position: absolute; z-index: -2; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; object-position: center; filter: blur(.7px); opacity: .35; pointer-events: none; }
+  .kdg-music-paper::after { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--music-ink) 45%, transparent), color-mix(in srgb, var(--music-ink) 88%, transparent)); pointer-events: none; }
+  #appMain .kdg-music-scroll .home-player { width: 100%; min-width: 0; gap: 16px; flex: none; max-width: 480px; }
+  .kdg-music-scroll .qin { width: 100%; max-width: none; overflow: visible; filter: drop-shadow(0 5px 12px var(--music-ink)); }
+  .kdg-music-timeline { width: 84%; padding: 0 0 3px; }
+  #heroMusicSeek { appearance: none; display: block; width: 100%; height: 24px; margin: 0; padding: 0; background: transparent; color: var(--music-gold); cursor: pointer; border: 0; min-height: 0; }
+  #heroMusicSeek::-webkit-slider-runnable-track { height: 1px; background: color-mix(in srgb, var(--music-gold) 65%, transparent); }
+  #heroMusicSeek::-moz-range-track { height: 1px; background: color-mix(in srgb, var(--music-gold) 65%, transparent); }
+  #heroMusicSeek::-webkit-slider-thumb { appearance: none; width: 8px; height: 8px; margin-top: -3.5px; border-radius: 50%; background: var(--music-gold); border: 1px solid var(--music-gold); }
+  #heroMusicSeek::-moz-range-thumb { width: 7px; height: 7px; border-radius: 50%; background: var(--music-gold); border: 1px solid var(--music-gold); }
+  #heroMusicSeek:disabled { cursor: default; opacity: .55; }
+  .kdg-music-transport { display: flex; width: 84%; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 44px); }
+  #appMain .kdg-music-scroll #heroQinPlayBtn { position: relative; display: grid; place-items: center; flex: none; width: 76px; height: 76px; min-height: 0; padding: 22px; border: 1px solid var(--music-gold); border-radius: 50%; background: color-mix(in srgb, var(--music-son) 52%, var(--music-ink)); color: var(--music-gold); box-shadow: none; transition: background .2s, transform .2s; }
+  #heroQinPlayBtn::before { content: ''; position: absolute; inset: 3px; border: 1px solid color-mix(in srgb, var(--music-gold) 65%, transparent); border-radius: inherit; pointer-events: none; }
+  #heroQinPlayBtn::after { content: '◆'; position: absolute; inset-block-start: -8px; font-size: 10px; color: var(--music-gold); pointer-events: none; }
+  #heroQinPlayBtn svg { width: 100%; height: 100%; fill: currentColor; }
+  #heroQinPlayBtn .kdg-pause-symbol { display: none; }
+  #heroQinPlayBtn[aria-pressed="true"] .kdg-play-symbol { display: none; }
+  #heroQinPlayBtn[aria-pressed="true"] .kdg-pause-symbol { display: block; }
+  .kdg-skip { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 9px; color: var(--music-gold); background: transparent; border: 0; }
+  .kdg-skip svg { width: 100%; height: 100%; fill: currentColor; stroke: currentColor; stroke-width: 1; }
+  .kdg-music-scroll .kdg-music-controls { display: flex; width: 100%; align-items: center; justify-content: center; gap: 12px; font-size: 12px; text-align: center; }
+  .kdg-music-controls > div { min-width: 0; }
+  .kdg-music-scroll .kdg-music-controls .truncate { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+  #appMain .kdg-music-scroll .kdg-hero-more { width: 32px; min-height: 32px; flex: none; border: 0; background: transparent; color: var(--music-gold); opacity: .8; }
+  .kdg-music-scroll .kdg-quote { width: 100%; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--music-gold) 20%, transparent); }
+  .kdg-music-scroll .kdg-quote p { color: var(--music-paper); font-size: .9rem; line-height: 1.7; text-shadow: 0 1px 4px var(--music-ink); }
+  .kdg-music-scroll .kdg-quote p.font-han { color: var(--music-gold); }
+  .kdg-music-scroll .kdg-quote button { color: var(--music-gold); background: transparent; border-color: var(--music-gold); }
+  .kdg-music-scroll :is(button, input):focus-visible { outline: 2px solid var(--music-gold); outline-offset: 4px; }
+  @media (hover: hover) { #appMain .kdg-music-scroll #heroQinPlayBtn:hover { background: var(--music-son); transform: scale(1.04); } .kdg-skip:hover { opacity: .7; } }
+  @media (min-width: 1024px) { .kdg-music-paper { min-height: 23rem; padding: 28px 16px; } .kdg-music-transport { gap: 16px; } }
   @media (max-width: 639px) {
-    /* Thu gọn trên điện thoại, không thay kiểu cuộn thư hoặc bố cục laptop. */
     #appMain section.hero-scope > .grid > div:first-child { padding-block: 22px; }
     #appMain section.hero-scope .my-10 { margin-block: 20px; }
     #appMain section.hero-scope .space-y-4 > * + * { margin-top: 12px; }
@@ -4764,23 +4805,12 @@ body > * { flex: 0 0 auto; }
     #appMain section.hero-scope .my-10 > .flex { gap: 10px; padding-top: 10px; }
     #appMain section.hero-scope .my-10 button { min-height: 40px; padding: 8px 14px; border-radius: 5px; font-weight: 500; }
     #appMain section.hero-scope .my-10 + div { gap: 8px; padding-top: 14px; }
-    #appMain .hero-scroll-frame.kdg-music-scroll { padding: 10px 7px; }
-    .kdg-music-scroll::before, .kdg-music-scroll::after { height: 7px; border-inline-width: 4px; }
-    .kdg-music-paper { min-height: 0; padding: 10px 14px; }
-    #appMain .kdg-music-scroll .home-player { gap: 8px; }
-    .kdg-music-scroll .qin { width: 65%; max-width: 200px; }
-    .kdg-music-scroll .kdg-music-controls { grid-template-columns: minmax(0, 1fr) auto auto; width: 100%; max-width: 360px; gap: 8px; }
-    .kdg-music-scroll .kdg-music-controls > div { grid-column: auto; text-align: left; }
-    .kdg-music-scroll .kdg-music-controls .font-han { letter-spacing: .03em; }
-    #appMain .kdg-music-scroll #heroQinPlayBtn { padding: 8px 12px; font-size: 12px; font-weight: 500; border-radius: 6px; border-color: color-mix(in srgb, var(--music-gold) 45%, transparent); background: color-mix(in srgb, var(--music-son) 78%, var(--music-ink)); box-shadow: none; letter-spacing: .02em; }
-    #appMain .kdg-music-scroll .kdg-hero-more { border-radius: 6px; border-color: color-mix(in srgb, var(--music-gold) 40%, transparent); background: color-mix(in srgb, var(--music-ink) 35%, transparent); }
-    .kdg-music-scroll .kdg-quote { width: 100%; padding-top: 8px; }
-    .kdg-music-scroll .kdg-quote p { font-size: .9rem; line-height: 1.65; letter-spacing: .02em; }
-    #appMain .kdg-music-scroll .kdg-quote p + p { margin-top: 5px; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not(.kdg-fx-off):not(.kdg-still) .kdg-music-scroll { animation: kdgUnroll 1.2s .25s cubic-bezier(.6, 0, .25, 1) both; }
-    html.khai-mo .kdg-music-scroll { animation-play-state: paused !important; }
+    .kdg-music-paper { padding: 20px 22px 16px; }
+    #appMain .kdg-music-scroll .home-player { gap: 10px; }
+    .kdg-music-scroll .qin { width: 100%; }
+    #appMain .kdg-music-scroll #heroQinPlayBtn { width: 64px; height: 64px; padding: 18px; }
+    .kdg-music-scroll .kdg-quote { padding-top: 8px; }
+    .kdg-music-scroll .kdg-quote p { font-size: .85rem; }
   }
 </style>
 <style id="kdg-motion">
