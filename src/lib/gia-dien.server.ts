@@ -1,5 +1,5 @@
 import { MEDIA_ORIGIN } from "./gia-dien-origin";
-import openingVideo from "../assets/khai-mon-moi.mp4.asset.json";
+import openingVideo from "../assets/khai-mon-gon.mp4.asset.json";
 import openingPoster from "../assets/khai-mon-moi-ro.webp.asset.json";
 import openingCover from "../assets/bia-khai-mon-ro.jpg.asset.json";
 import page from "../site/gia-dien.html?raw";

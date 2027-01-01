@@ -33,7 +33,7 @@ describe("trang Gia Điển", () => {
     for (const source of sources) {
       const url = new URL(source[1] ?? "");
       expect(url.origin).toBe("https://viet-ancestry-storyhouse.lovable.app");
-      expect(url.pathname).toMatch(/^\/__l5e\/assets-v1\/[^/]+\/khai-mon-moi\.mp4$/);
+      expect(url.pathname).toMatch(/^\/__l5e\/assets-v1\/[^/]+\/khai-mon-gon\.mp4$/);
     }
   });
 });
